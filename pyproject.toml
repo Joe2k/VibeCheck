@@ -5,14 +5,19 @@ description = "Slang-aware vibe search for San Francisco cafes, restaurants and 
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "en-core-web-sm",
+    "httpx>=0.28.1",
     "kaggle>=2.2.5",
     "keybert>=0.9.0",
     "matplotlib>=3.11.2",
     "orjson>=3.13.0",
     "pandas>=3.1.0",
     "pyarrow>=26.0.0",
+    "python-dotenv>=1.2.4",
+    "rank-bm25>=0.2.2",
+    "scikit-learn>=1.9.1",
     "sentence-transformers>=6.2.0",
     "spacy>=3.8.18",
+    "streamlit>=1.68.0",
     "tabulate>=0.10.0",
     "torch>=2.15.0",
     "tqdm>=4.70.1",
@@ -45,6 +50,16 @@ stats = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePr
 features = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/04_features.ipynb", deps = ["data"], help = "Notebook 04: feature prototype on 3 places" }
 test = { cmd = "pytest -q", help = "Unit tests" }
 lint = { sequence = ["ruff check src tests notebooks", "ruff format --check src tests"], default_item_type = "cmd", help = "Ruff lint + format check" }
+index = { sequence = ["build_sentences", "build_bm25", "build_embeddings", "build_sentiment", "build_slang"], help = "Every search-index file (placeholders until Tasks 5, 6, 13, 14, 20; Task 15 makes them skip existing files)" }
+build_sentences = { cmd = "python -m vibecheck.data.sentences", help = "sentences.parquet (Task 5)" }
+build_bm25 = { cmd = "python -m vibecheck.search.keyword --build", help = "bm25_index.pkl (Task 6)" }
+build_embeddings = { cmd = "python -m vibecheck.features.embeddings", help = "embeddings.npy (Task 13)" }
+build_sentiment = { cmd = "python -m vibecheck.features.sentiment", help = "sentence_sentiment.parquet (Task 14)" }
+build_slang = { cmd = "python -m vibecheck.slang.dictionaries --build", help = "slang_senses.parquet + common_words.txt (Task 20)" }
+build_vibe_tags = { cmd = "python -m vibecheck.features.vibe_tags", help = "vibe_tags.parquet (Task 11)" }
+smoke = { cmd = "python -c \"print('poe smoke: not built yet (Task 17)')\"", help = "Every system returns results on 3 searches (Task 17)" }
+demo = { cmd = "streamlit run src/vibecheck/app/demo.py", help = "Streamlit demo" }
+final = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/05_keyword_search.ipynb notebooks/06_semantic_search.ipynb notebooks/07_slang_expansion.ipynb notebooks/08_evaluation.ipynb", help = "Notebooks 05-08 (the final numbers)" }
 _places_reviews = "python -m vibecheck.data.google_local"
 _urban_dictionary = "python -m vibecheck.slang.dictionaries"
 _wiktionary = "python -m vibecheck.data.wiktionary"

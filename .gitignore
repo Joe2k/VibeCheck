@@ -1,6 +1,7 @@
 # Data and models: never commit
 data/raw/
 data/processed/
+data/llm_cache/
 *.parquet
 *.gz
 *.zip
@@ -9,6 +10,8 @@ data/processed/
 *.bin
 *.safetensors
 *.onnx
+*.npy
+*.pkl
 
 # Python
 .venv/
