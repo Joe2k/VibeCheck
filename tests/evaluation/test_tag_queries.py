@@ -1,6 +1,6 @@
 import pandas as pd
 
-from vibecheck.evaluate import keyword_rank, precision_at_k, relevant_places, run_queries
+from vibecheck.evaluation.tag_queries import keyword_rank, precision_at_k, relevant_places, run_queries
 
 PLACES = pd.DataFrame(
     {
