@@ -1,6 +1,6 @@
 """Slang senses from English Wiktionary (kaikki.org extract), for looking up slang in queries.
 
-    uv run python -m vibecheck.wiktionary
+    uv run python -m vibecheck.data.wiktionary
 
 Downloads the 534 MB file to data/raw (resuming when the server stalls) and saves
 data/processed/wiktionary_slang.parquet. Skips both if they already exist.
@@ -10,14 +10,16 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from vibecheck.filter_sf import PROCESSED_DIR, RAW_DIR, ROOT, download, iter_json_lines
-
-WIKTIONARY_URL = "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz"
-WIKTIONARY_PATH = RAW_DIR / "kaikki-English.jsonl.gz"
-WIKTIONARY_OUT = PROCESSED_DIR / "wiktionary_slang.parquet"
-
-SLANG_TAGS = {"slang", "informal", "colloquial"}
-BLOCK_TAGS = {"offensive", "vulgar", "ethnic", "slur"}  # not "derogatory": that would drop "bougie"
+from vibecheck.config import (
+    BLOCK_TAGS,
+    PROCESSED_DIR,
+    RAW_WIKTIONARY_PATH,
+    ROOT,
+    SLANG_TAGS,
+    WIKTIONARY_SLANG_PATH,
+    WIKTIONARY_URL,
+)
+from vibecheck.io import download, iter_json_lines
 
 
 def select_slang(records: Iterable[dict]) -> pd.DataFrame:
@@ -44,18 +46,18 @@ def select_slang(records: Iterable[dict]) -> pd.DataFrame:
 
 def build_wiktionary_slang() -> pd.DataFrame:
     """Read Wiktionary line by line, keep slang senses, and save wiktionary_slang.parquet."""
-    source = WIKTIONARY_PATH if WIKTIONARY_PATH.exists() else WIKTIONARY_URL
+    source = RAW_WIKTIONARY_PATH if RAW_WIKTIONARY_PATH.exists() else WIKTIONARY_URL
     slang = select_slang(iter_json_lines(source))
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    slang.to_parquet(WIKTIONARY_OUT, index=False)
+    slang.to_parquet(WIKTIONARY_SLANG_PATH, index=False)
     n_terms = slang["term"].nunique()
-    print(f"Saved {len(slang):,} slang senses for {n_terms:,} terms to {WIKTIONARY_OUT.relative_to(ROOT)}")
+    print(f"Saved {len(slang):,} slang senses for {n_terms:,} terms to {WIKTIONARY_SLANG_PATH.relative_to(ROOT)}")
     return slang
 
 
 if __name__ == "__main__":
-    if WIKTIONARY_OUT.exists():
-        print(f"{WIKTIONARY_OUT.relative_to(ROOT)} already exists")
+    if WIKTIONARY_SLANG_PATH.exists():
+        print(f"{WIKTIONARY_SLANG_PATH.relative_to(ROOT)} already exists")
     else:
-        download(WIKTIONARY_URL, WIKTIONARY_PATH)
+        download(WIKTIONARY_URL, RAW_WIKTIONARY_PATH)
         build_wiktionary_slang()
