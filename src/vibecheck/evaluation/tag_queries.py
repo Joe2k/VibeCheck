@@ -82,3 +82,8 @@ def run_queries(places: pd.DataFrame, reviews: pd.DataFrame, queries: list[dict]
             }
         )
     return pd.DataFrame(rows)
+
+
+def tag_test_queries() -> pd.DataFrame:
+    """The tag queries as test searches: text, gloss, kind, source="tag". Stub until Task 7."""
+    return pd.DataFrame(columns=["text", "gloss", "kind", "source"])
