@@ -1,0 +1,46 @@
+import pytest
+
+from vibecheck import llm
+from vibecheck.data.sentences import load_nlp
+from vibecheck.testing import GRADES, LEXICON, TEST_SET, FakeEncoder, fake_index
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch, tmp_path):
+    """No test can call OpenRouter (or spend money), or read replies from the real data/llm_cache/."""
+
+    def offline(model: str, prompt: str) -> str:
+        raise llm.LLMError("tests don't call the network")
+
+    monkeypatch.setattr(llm, "_post", offline)
+    monkeypatch.setitem(llm.complete.__kwdefaults__, "cache_dir", tmp_path / "llm_cache")
+
+
+@pytest.fixture
+def nlp():
+    return load_nlp()
+
+
+@pytest.fixture
+def index():
+    return fake_index()
+
+
+@pytest.fixture
+def encoder():
+    return FakeEncoder()
+
+
+@pytest.fixture
+def lexicon():
+    return {term: list(senses) for term, senses in LEXICON.items()}
+
+
+@pytest.fixture
+def test_set():
+    return TEST_SET.copy()
+
+
+@pytest.fixture
+def grades():
+    return GRADES.copy()
