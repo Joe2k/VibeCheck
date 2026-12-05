@@ -7,18 +7,10 @@ import pytest
 from vibecheck import llm
 from vibecheck.data.sentences import lemmatize, load_nlp
 from vibecheck.schema import Expansion, SlangHit
-from vibecheck.search.index import SearchIndex, load_index
+from vibecheck.search.index import load_index
 from vibecheck.search.keyword import Bm25Index, keyword_search, load_bm25, save_bm25
 from vibecheck.slang.dictionaries import load_common_words, load_lexicon
 from vibecheck.slang.expand import detect_place_type, expand
-
-TEXTS = ["Perfect quiet place to study for hours.", "Calm and peaceful.", "Quiet corners for a date."]
-LEXICON = {"boujee": [("Fancy, upscale and luxurious.", "urban_dictionary")], "quiet": [("Secret.", "wiktionary")]}
-
-
-def tiny_index(texts: list[str]) -> SearchIndex:
-    sentences = pd.DataFrame({"sentence_id": range(len(texts)), "text": texts, "lemmas": lemmatize(texts)})
-    return SearchIndex(sentences, pd.DataFrame(), np.zeros((len(texts), 8)), None, None, {}, frozenset(), {})
 
 
 def test_lemmas_are_lowercase_content_words():
@@ -39,11 +31,11 @@ def test_bm25_pickle_round_trip(tmp_path):
     assert back.lengths.tolist() == [3, 4]
 
 
-def test_keyword_search_counts_shared_lemmas_and_applies_the_mask():
-    index = tiny_index(TEXTS)
-    assert keyword_search(index, "quiet study") == [(0, 2.0), (2, 1.0)]
-    assert keyword_search(index, "quiet study", mask=np.array([False, True, True])) == [(2, 1.0)]
-    assert keyword_search(index, "quiet study", k=1) == [(0, 2.0)]
+def test_keyword_search_counts_shared_lemmas_and_applies_the_mask(index):
+    assert keyword_search(index, "quiet study") == [(3, 2.0), (15, 1.0)]
+    not_study = ~index.sentences["gmap_id"].eq("p_study").to_numpy()
+    assert keyword_search(index, "quiet study", mask=not_study) == [(15, 1.0)]
+    assert keyword_search(index, "quiet study", k=1) == [(3, 2.0)]
     assert keyword_search(index, "zzzz") == [] and keyword_search(index, "") == []
 
 
@@ -51,14 +43,14 @@ def test_place_type_is_a_whole_word():
     assert [detect_place_type(q) for q in ["good coffee", "cocktail bar", "barber", ""]] == ["cafe", "bar", None, None]
 
 
-def test_expand_appends_the_first_sense_and_skips_common_words():
-    e = expand(LEXICON, None, "BOUJEE dinner spot")
+def test_expand_appends_the_first_sense_and_skips_common_words(lexicon):
+    e = expand(lexicon, None, "BOUJEE dinner spot")
     assert e.hits == (SlangHit("boujee", "Fancy, upscale and luxurious.", "urban_dictionary"),)
     assert e.expanded_text == "BOUJEE dinner spot fancy upscale luxurious"
-    assert expand(LEXICON, None, "quiet cafe", frozenset({"quiet"})) == Expansion(
+    assert expand(lexicon, None, "quiet cafe", frozenset({"quiet"})) == Expansion(
         "quiet cafe", "quiet cafe", (), "cafe"
     )
-    assert expand(LEXICON, None, "").hits == ()
+    assert expand(lexicon, None, "").hits == ()
 
 
 def test_llm_replies_are_cached_and_errors_are_not(tmp_path):
