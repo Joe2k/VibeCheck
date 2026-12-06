@@ -3,7 +3,7 @@
 Search SF cafes, restaurants and bars the way you talk:
 *"a lowkey aesthetic cafe to grind on some work"*. Results come from Google Maps reviews.
 
-CS 667 (NLP) class project. This repo is the data + features stage. Search comes next.
+CS 667 (NLP) class project. Search modules are stubs with fixed contracts until each task fills them in.
 
 ## The problem
 
@@ -83,13 +83,17 @@ Data and model files stay out of git.
 
 ```
 src/vibecheck/
-  config.py      every path, URL and constant
+  config.py      every path, URL, model id and constant
+  schema.py      frozen dataclasses passed between tracks
   io.py          downloads with resume, streaming JSON lines
-  data/          google_local.py (SF places + reviews), wiktionary.py (slang senses)
+  llm.py         the one LLM client (OpenRouter, disk cache)
+  data/          google_local.py (SF places + reviews), wiktionary.py, sentences.py (sentences + lemmas)
   analysis/      gap.py (slang vs. plain word counts), place_stats.py
-  slang/         dictionaries.py (Urban Dictionary)
-  evaluation/    tag_queries.py (tag-based test queries and scoring)
-  features/      vibe_tags.py (lemmas, KeyBERT vibe phrases)
+  slang/         dictionaries.py (lexicon), expand.py (slang -> plain words), rewrite.py (S5)
+  search/        index.py, keyword.py (BM25), semantic.py, hybrid.py (search()), systems.py (S1-S5)
+  features/      embeddings.py, sentiment.py, vibe_tags.py
+  evaluation/    tag_queries.py, test_set.py, judge.py (LLM grader), metrics.py
+  app/           demo.py (Streamlit)
   plots.py       chart style
   report.py      writes reports/numbers.md
 notebooks/       00-04 (they call src/, never define functions)
