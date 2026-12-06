@@ -50,7 +50,7 @@ uv run poe features   # notebook 04 (~1 GB of models on first run)
 ```
 
 `stats` and `features` run `data` first. `data` skips anything already downloaded, and resumes
-the Wiktionary download if it stalls. To rebuild one step: `uv run python -m vibecheck.filter_sf places` (or `reviews`).
+the Wiktionary download if it stalls. To rebuild one step: `uv run python -m vibecheck.data.google_local places` (or `reviews`).
 
 Or `uv run jupyter lab` and step through the notebooks.
 
@@ -70,7 +70,7 @@ Or `uv run jupyter lab` and step through the notebooks.
 - Urban Dictionary words, Kaggle `therohk/urban-dictionary-words-dataset` (CC0, votes up to 2016).
 - English Wiktionary via [kaikki.org](https://kaikki.org/dictionary/) (2026 extract). Only slang/informal senses are kept.
 
-Filters (constants at the top of `src/vibecheck/filter_sf.py`):
+Filters (constants in `src/vibecheck/config.py`):
 
 - **SF**: inside lat 37.70–37.83, lon -122.52 to -122.35, and the address isn't another city.
   Address alone isn't enough: "South San Francisco" and SFO both match it.
@@ -83,13 +83,16 @@ Data and model files stay out of git.
 
 ```
 src/vibecheck/
-  filter_sf.py   data pipeline
-  lexicon.py     word lists, gap table, Urban Dictionary lookups
-  wiktionary.py  Wiktionary slang senses
-  evaluate.py    tag-based test queries and scoring
+  config.py      every path, URL and constant
+  io.py          downloads with resume, streaming JSON lines
+  data/          google_local.py (SF places + reviews), wiktionary.py (slang senses)
+  analysis/      gap.py (slang vs. plain word counts), place_stats.py
+  slang/         dictionaries.py (Urban Dictionary)
+  evaluation/    tag_queries.py (tag-based test queries and scoring)
+  features/      vibe_tags.py (lemmas, KeyBERT vibe phrases)
   plots.py       chart style
   report.py      writes reports/numbers.md
-notebooks/       00-04
+notebooks/       00-04 (they call src/, never define functions)
 reports/         numbers.md + charts
-tests/
+tests/           mirrors src/
 ```

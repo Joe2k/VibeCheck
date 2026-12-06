@@ -1,4 +1,4 @@
-from vibecheck.filter_sf import category_group, clean_text, is_in_sf, select_places, select_reviews
+from vibecheck.data.google_local import category_group, clean_text, is_in_sf, select_places, select_reviews
 
 
 def test_category_group():

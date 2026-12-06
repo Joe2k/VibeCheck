@@ -1,4 +1,4 @@
-from vibecheck.wiktionary import select_slang
+from vibecheck.data.wiktionary import select_slang
 
 
 def entry(word, *senses, pos="adj"):
