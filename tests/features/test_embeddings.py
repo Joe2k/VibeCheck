@@ -10,6 +10,10 @@ def test_embeddings_are_float16_unit_rows(index, encoder):
     assert np.allclose(np.linalg.norm(emb.astype(np.float32), axis=1), 1, atol=1e-2)
 
 
+def test_row_i_is_sentence_i(index, encoder):
+    assert np.array_equal(build_embeddings(index.sentences, encoder, batch_size=3), index.embeddings)
+
+
 def test_batch_size_does_not_change_the_result(index, encoder):
     assert np.array_equal(
         build_embeddings(index.sentences, encoder, batch_size=5), build_embeddings(index.sentences, encoder)
@@ -21,10 +25,12 @@ def test_rows_must_follow_sentence_ids(index, encoder):
         build_embeddings(index.sentences.iloc[::-1], encoder)
 
 
-def test_job_skips_existing_output(tmp_path):
+def test_job_skips_existing_output(tmp_path, encoder):
     out = tmp_path / "e.npy"
     np.save(out, np.zeros((1, 8)))
-    assert run_job(out, force=False) == "skipped"
+    # A sentences file that doesn't exist: if the skip ever broke, this fails fast instead of running the real job.
+    assert run_job(out, force=False, sentences_path=tmp_path / "sentences.parquet", encoder=encoder) == "skipped"
+    assert np.array_equal(np.load(out), np.zeros((1, 8)))
 
 
 def test_job_builds_then_skips_then_rebuilds(tmp_path, index, encoder):
