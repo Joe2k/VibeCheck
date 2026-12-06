@@ -1,6 +1,7 @@
 """The one way to call an LLM: OpenRouter, with every reply cached on disk.
 
-The cache key is sha256(model + "\n" + prompt). Errors are never cached, so a rerun retries them.
+The cache key is sha256(model + "\n" + prompt). Errors and empty replies (refusals come back as `null` content)
+are never cached, so a rerun retries them and callers like rewrite() and judge() can fall back.
 """
 
 import hashlib
@@ -35,6 +36,11 @@ def _post(model: str, prompt: str) -> str:
     return resp.json()["choices"][0]["message"]["content"]
 
 
+def _usable(reply: object) -> bool:
+    """A reply worth returning and caching: non-blank text."""
+    return isinstance(reply, str) and bool(reply.strip())
+
+
 def complete(
     model: str,
     prompt: str,
@@ -46,13 +52,17 @@ def complete(
     key = hashlib.sha256((model + "\n" + prompt).encode()).hexdigest()
     path = cache_dir / f"{key}.json"
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))["reply"]
+        cached = json.loads(path.read_text(encoding="utf-8"))["reply"]
+        if _usable(cached):  # an empty reply cached before this check existed: ask again
+            return cached
     try:
         reply = (transport or _post)(model, prompt)
     except LLMError:
         raise
     except Exception as err:  # httpx errors, bad JSON, missing fields: all mean "no reply"
         raise LLMError(f"{model}: {err!r}") from err
+    if not _usable(reply):
+        raise LLMError(f"{model}: empty reply ({reply!r})")
     cache_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"model": model, "prompt": prompt, "reply": reply}), encoding="utf-8")
     return reply
