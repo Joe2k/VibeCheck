@@ -102,6 +102,7 @@ MODELS = {
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 LLM_TIMEOUT_S = 60
 SPACY_MODEL = "en_core_web_sm"
+EMBED_BATCH = 1024  # sentences per encode() call in the embeddings job; ~20% faster than 256 on CPU
 
 # --- Search ---
 
