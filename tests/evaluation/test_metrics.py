@@ -125,7 +125,7 @@ def test_majority_label_columns_and_unanimous():
 def scores_of(a, b):
     n = len(a)
     return pd.DataFrame(
-        {"query_id": [f"q{i}" for i in range(n)] * 2, "system": ["A"] * n + ["B"] * n, "ndcg_at_10": a + b}
+        {"query_id": [f"q{i:03}" for i in range(n)] * 2, "system": ["A"] * n + ["B"] * n, "ndcg_at_10": a + b}
     )
 
 
@@ -181,3 +181,55 @@ def test_kappa_weights_use_the_full_0_to_3_scale():
     a, b = pd.Series([0, 1, 3, 3, 0]), pd.Series([1, 0, 3, 0, 0])  # nobody used grade 2
     full = cohen_kappa_score(a, b, weights="quadratic", labels=[0, 1, 2, 3])
     assert weighted_kappa(a, b) == pytest.approx(full) != pytest.approx(cohen_kappa_score(a, b, weights="quadratic"))
+
+
+def test_the_ideal_counts_only_the_10_best_graded_places():
+    grades = pd.DataFrame({"query_id": "q", "gmap_id": [f"p{i}" for i in range(12)], "grade": [3] * 12})
+    runs = runs_of([("q", "S", r, f"p{r - 1}") for r in range(1, 11)])
+    assert score(runs, grades).iloc[0]["ndcg_at_10"] == pytest.approx(1.0)
+
+
+def test_bootstrap_interval_is_the_95_percent_one_from_full_size_resamples():
+    rng = np.random.default_rng(3)
+    s = scores_of(rng.uniform(size=75).tolist(), rng.uniform(size=75).tolist())
+    d = s[s.system == "A"]["ndcg_at_10"].to_numpy() - s[s.system == "B"]["ndcg_at_10"].to_numpy()
+    means = d[np.random.default_rng(667).integers(0, 75, size=(10_000, 75))].mean(axis=1)
+    assert paired_bootstrap(s, "A", "B") == pytest.approx((d.mean(), *np.percentile(means, [2.5, 97.5])))
+
+
+def test_majority_label_skips_missing_labels_and_takes_the_lower_of_two():
+    labels = pd.DataFrame(
+        {
+            "query_id": ["q"] * 9,
+            "gmap_id": ["x"] * 3 + ["y"] * 3 + ["z"] * 3,
+            "labeler": ["J", "S", "P"] * 3,
+            "grade": [2, np.nan, 2, 1, 3, np.nan, np.nan, np.nan, np.nan],
+        }
+    )
+    out = majority_label(labels)
+    assert out[["gmap_id", "grade"]].values.tolist() == [["x", 2], ["y", 1]]  # z has no labels: left out
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        [("q001", "S", 1, "p_fancy"), ("q001", "S", 2, "p_fancy")],  # same place twice in one list
+        [("q001", "S", 1.5, "p_fancy")],  # not a whole number
+    ],
+)
+def test_bad_run_lists_raise(grades, runs):
+    with pytest.raises(ValueError):
+        score(runs_of(runs), grades)
+
+
+def test_grades_outside_0_to_3_raise(grades):
+    bad = grades.assign(grade=grades["grade"].replace(3, 5))
+    with pytest.raises(ValueError, match="0-3"):
+        score(runs_of([("q001", "S", 1, "p_fancy")]), bad)
+    with pytest.raises(ValueError, match="0-3"):
+        weighted_kappa(pd.Series([0, 1, 4]), pd.Series([0, 1, 1]))
+    with pytest.raises(ValueError, match="0-3"):
+        weighted_kappa(pd.Series([0, 1, 1.6]), pd.Series([0, 1, 1]))
+    labels = pd.DataFrame({"query_id": ["q"], "gmap_id": ["x"], "labeler": ["J"], "grade": [7]})
+    with pytest.raises(ValueError, match="0-3"):
+        majority_label(labels)

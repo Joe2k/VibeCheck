@@ -30,6 +30,12 @@ def pool_pairs(runs: pd.DataFrame) -> pd.DataFrame:
 # --- Scores (Task 9) ---
 
 
+def _check_grades(grades: pd.Series) -> None:
+    """Raise unless every grade that's there is a whole number from 0 to 3."""
+    if not grades.dropna().isin(GRADES).all():
+        raise ValueError("grades must be whole numbers 0-3")
+
+
 def _dcg(gains: np.ndarray) -> float:
     """Discounted cumulative gain of grades in rank order 1, 2, ...: sum of grade / log2(rank + 1)."""
     return float((gains / np.log2(np.arange(2, len(gains) + 2))).sum())
@@ -52,8 +58,10 @@ def score(runs: pd.DataFrame, grades: pd.DataFrame, mrr_k: int = 10) -> pd.DataF
     """
     if grades.duplicated(["query_id", "gmap_id"]).any():
         raise ValueError("a (query_id, gmap_id) pair is graded twice")
-    if runs.duplicated(["query_id", "system", "rank"]).any() or (runs["rank"] < 1).any():
-        raise ValueError("each (query_id, system) list needs distinct ranks starting from 1")
+    _check_grades(grades["grade"])
+    lists_ok = not runs.duplicated(["query_id", "system", "rank"]).any() and (runs["rank"] >= 1).all()
+    if not lists_ok or (runs["rank"] % 1 != 0).any() or runs.duplicated(["query_id", "system", "gmap_id"]).any():
+        raise ValueError("each (query_id, system) list needs distinct places with distinct whole ranks from 1")
     grade_of = grades.set_index(["query_id", "gmap_id"])["grade"].fillna(0).to_dict()
     ideal = {q: _dcg(np.sort(g.fillna(0).to_numpy())[::-1][:10]) for q, g in grades.groupby("query_id")["grade"]}
     lists = {key: group.sort_values("rank") for key, group in runs.groupby(["query_id", "system"])}
@@ -75,8 +83,10 @@ def majority_label(labels: pd.DataFrame) -> pd.DataFrame:
         counts = grades.value_counts()
         if (counts == counts.max()).sum() == 1:
             return int(counts.idxmax())
-        return int(sorted(grades)[(len(grades) - 1) // 2])  # no single winner: the (lower) median
+        return int(sorted(grades)[(len(grades) - 1) // 2])  # no single winner: the median (the lower one of 2)
 
+    labels = labels.dropna(subset=["grade"])  # a blank cell; a pair with no labels left is dropped
+    _check_grades(labels["grade"])
     out = labels.groupby(["query_id", "gmap_id"], sort=False)["grade"].agg(vote)
     return out.reset_index()
 
@@ -102,6 +112,8 @@ def paired_bootstrap(
 def weighted_kappa(a: pd.Series, b: pd.Series) -> float:
     """Quadratic-weighted Cohen's kappa between two graders, pairing grades by index and skipping missing ones."""
     pair = pd.concat([a, b], axis=1, join="inner").dropna()
+    _check_grades(pair.iloc[:, 0])
+    _check_grades(pair.iloc[:, 1])
     return float(
         cohen_kappa_score(pair.iloc[:, 0].astype(int), pair.iloc[:, 1].astype(int), weights="quadratic", labels=GRADES)
     )
