@@ -52,8 +52,10 @@ def build_bm25(sentences: pd.DataFrame) -> Bm25Index:
 def save_bm25(bm25: Bm25Index, path: Path) -> None:
     """Pickle the index's fields as a plain dict: a pickled dataclass made by `python -m` only loads from `__main__`."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "wb") as f:
+    partial = path.with_name(path.name + ".part")  # a crash never leaves a file the CLI guard would skip
+    with open(partial, "wb") as f:
         pickle.dump(vars(bm25), f, protocol=pickle.HIGHEST_PROTOCOL)
+    partial.replace(path)
 
 
 def load_bm25(path: Path) -> Bm25Index:
@@ -67,6 +69,8 @@ def keyword_search(
 ) -> list[tuple[int, float]]:
     """Top `k` (sentence_id, BM25 score), best first, ties by sentence_id; masked-out ids never count."""
     bm25 = index.bm25
+    if k <= 0:
+        return []
     if bm25 is None:
         raise ValueError("this index has no BM25: run `uv run poe build_bm25`, which calls build_bm25()")
     if mask is not None and len(mask) != len(bm25.lengths):

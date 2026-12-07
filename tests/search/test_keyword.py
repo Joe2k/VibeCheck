@@ -21,7 +21,8 @@ def test_mask_is_applied_before_top_k(index):
     assert ids == [15]
 
 
-def test_matches_rank_bm25_top_result(index):
+def test_ranks_the_same_top_result_as_rank_bm25(index):
+    # rank_bm25's idf has no "+ 1" (exact scores are checked in test_score_is_bm25_okapi): compare rankings only.
     for q in ["cozy couches", "fancy dinner", "loud music"]:
         ours = keyword_search(index, q)[0][0]
         ref = BM25Okapi([s.split() for s in index.sentences["lemmas"]]).get_scores(lemmatize([q])[0].split()).argmax()
@@ -87,3 +88,17 @@ def test_bad_inputs_fail_loudly(index):
         build_bm25(index.sentences.iloc[::-1])
     with pytest.raises(ValueError, match="build_bm25"):
         keyword_search(dataclasses.replace(index, bm25=None), "quiet")
+
+
+def test_k_zero_or_less_returns_nothing(index):
+    assert keyword_search(index, "quiet", k=0) == [] and keyword_search(index, "quiet", k=-1) == []
+
+
+def test_a_crash_while_saving_leaves_no_file(index, tmp_path, monkeypatch):
+    def crash(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pickle, "dump", crash)
+    with pytest.raises(KeyboardInterrupt):
+        save_bm25(index.bm25, tmp_path / "bm25.pkl")
+    assert not (tmp_path / "bm25.pkl").exists()
