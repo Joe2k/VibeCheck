@@ -1,8 +1,10 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from vibecheck.schema import Expansion
+from vibecheck.slang import expand as expand_module
 from vibecheck.slang.expand import choose_sense, expand, plain_words, spot_slang
 
 
@@ -70,3 +72,17 @@ def test_plain_words_drop_filler_and_cap_at_five():
 def test_no_hand_written_mapping():
     source = (Path(__file__).parents[2] / "src/vibecheck/slang/expand.py").read_text()
     assert "GAP_QUERIES" not in source
+
+
+class SpellingEncoder:
+    """Like the real model's failure: scores a sense by shared letters with the text it's compared to."""
+
+    def encode(self, texts, normalize_embeddings=True):
+        vecs = np.array([[t.lower().count(c) for c in "abcdefghijklmnopqrstuvwxyz"] for t in texts], dtype=float)
+        return vecs / np.maximum(np.linalg.norm(vecs, axis=1, keepdims=True), 1e-9)
+
+
+def test_sense_is_scored_against_the_review_anchor_not_the_query(monkeypatch):
+    senses = [("Slap bass on a guitar.", "wiktionary"), ("Food, drinks and service.", "wiktionary")]
+    monkeypatch.setattr(expand_module, "SENSE_ANCHOR", "food drinks service")
+    assert choose_sense(SpellingEncoder(), "burger that slaps", senses) == senses[1]

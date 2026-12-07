@@ -6,7 +6,7 @@ from string import ascii_lowercase
 import numpy as np
 from spacy.lang.en.stop_words import STOP_WORDS
 
-from vibecheck.config import CATEGORY_KEYWORDS, FILLER_WORDS, FUZZY_MIN_LEN, PLAIN_WORDS_KEPT
+from vibecheck.config import CATEGORY_KEYWORDS, FILLER_WORDS, FUZZY_MIN_LEN, PLAIN_WORDS_KEPT, SENSE_ANCHOR
 from vibecheck.data.sentences import lemmatize
 from vibecheck.schema import Encoder, Expansion, SlangHit, SlangLexicon
 
@@ -76,10 +76,10 @@ def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> lis
 
 
 def choose_sense(encoder: Encoder, query: str, senses: list[tuple[str, str]]) -> tuple[str, str]:
-    """The (sense, source) whose text is closest to the whole query (cosine)."""
+    """The (sense, source) that reads most like a place review (cosine to SENSE_ANCHOR)."""
     if len(senses) == 1 or encoder is None:
         return senses[0]
-    vecs = encoder.encode([query] + [sense for sense, _ in senses], normalize_embeddings=True)
+    vecs = encoder.encode([SENSE_ANCHOR] + [sense for sense, _ in senses], normalize_embeddings=True)
     return senses[int(np.argmax(vecs[1:] @ vecs[0]))]
 
 

@@ -116,6 +116,9 @@ BM25_B = 0.75
 
 UD_DEFS_PER_TERM = 3
 PLAIN_WORDS_KEPT = 5
+# choose_sense() picks the slang sense closest to this. Scoring against the query instead matched spellings
+# ("slaps" -> slap bass, "goated" -> Pontiac GTO): 6/13 right senses vs 11/13 on 13 practice slang words.
+SENSE_ANCHOR = "a review of a restaurant, cafe or bar: the food, drinks, service, atmosphere, price and crowd"
 FUZZY_MIN_LEN = 5  # query words this long may match slang within edit distance 1 ("boujie" -> "boujee")
 FILLER_WORDS = {"person", "people", "someone", "something", "use", "describe", "term", "slang"}  # lemmas
 COMMON_SHARE = 1e-4  # a word in more than this share of review sentences is not slang
