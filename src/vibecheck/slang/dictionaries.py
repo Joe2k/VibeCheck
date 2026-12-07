@@ -12,12 +12,15 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
+from wordfreq import zipf_frequency
 
 from vibecheck.config import (
     COMMON_SHARE,
     COMMON_WORDS_PATH,
+    EVERYDAY_ZIPF,
     PROCESSED_DIR,
     RAW_DIR,
+    SENSE_BLOCK_WORDS,
     SENTENCES_PATH,
     SLANG_SENSES_PATH,
     UD_CSV_PATH,
@@ -77,6 +80,16 @@ def common_words(sentences: pd.DataFrame, share: float = COMMON_SHARE) -> set[st
     return {w for w, n in counts.items() if n > floor}
 
 
+def everyday_words(terms: Iterable[str], zipf: float = EVERYDAY_ZIPF) -> set[str]:
+    """Terms common in general English ("homework", "gym"): never slang, even if rare in reviews."""
+    return {t for t in terms if zipf_frequency(t, "en") >= zipf}
+
+
+def _clean(sense: str) -> bool:
+    """False for senses with sexual or profane words."""
+    return not set(words(sense)) & SENSE_BLOCK_WORDS
+
+
 def _one_word(terms: pd.Series) -> pd.Series:
     """Normalized term, or "" if it isn't a single word `spot_slang` could match."""
     joined = terms.astype(str).map(lambda t: " ".join(words(t)))
@@ -99,6 +112,7 @@ def build_slang_senses(
     u = u[u["term"] != ""].sort_values("votes", ascending=False, kind="stable").groupby("term").head(per_term)
     out = pd.concat([w, u], ignore_index=True)
     out = out.dropna(subset=["sense"])
+    out = out[out["sense"].map(_clean)]
     out = out[(out["term"] != "") & ~out["term"].isin(common) & (out["sense"].str.strip() != "")]
     out = out.drop_duplicates(["term", "sense"])
     return out.sort_values("term", kind="stable")[["term", "sense", "source"]].reset_index(drop=True)
@@ -106,9 +120,10 @@ def build_slang_senses(
 
 def build_lexicon_files() -> None:
     """Write slang_senses.parquet and common_words.txt from the sentences and both dictionaries."""
+    wiki, ud = pd.read_parquet(WIKTIONARY_SLANG_PATH), load_ud_definitions()
     common = common_words(pd.read_parquet(SENTENCES_PATH, columns=["text"]))
-    wiki = pd.read_parquet(WIKTIONARY_SLANG_PATH)
-    senses = build_slang_senses(wiki, load_ud_definitions(), common)
+    common |= everyday_words(set(_one_word(wiki["term"])) | set(_one_word(ud["word"])))
+    senses = build_slang_senses(wiki, ud, common)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     senses.to_parquet(SLANG_SENSES_PATH, index=False)
     COMMON_WORDS_PATH.write_text("\n".join(sorted(common)) + "\n", encoding="utf-8")

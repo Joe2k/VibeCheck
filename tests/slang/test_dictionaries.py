@@ -1,6 +1,13 @@
 import pandas as pd
 
-from vibecheck.slang.dictionaries import best_definitions, build_slang_senses, common_words, load_lexicon, words
+from vibecheck.slang.dictionaries import (
+    best_definitions,
+    build_slang_senses,
+    common_words,
+    everyday_words,
+    load_lexicon,
+    words,
+)
 
 
 def test_best_definitions_picks_top_voted_and_marks_missing():
@@ -56,3 +63,14 @@ def test_common_words_counts_sentences_not_occurrences():
     assert common_words(sentences, share=0.5) == {"good"}
     assert "its" in common_words(sentences, share=0.0)
     assert words("BUSSIN’ tacos, y'all!") == ["bussin", "tacos", "yall"]
+
+
+def test_everyday_english_words_are_not_slang():
+    assert everyday_words(["homework", "gym", "goated", "boujee", "slaps"]) == {"homework", "gym"}
+
+
+def test_sexual_and_profane_senses_are_dropped():
+    wiki = pd.DataFrame({"term": ["homework", "slaps"], "gloss": ["Sexual intercourse.", "Very good, excellent."]})
+    ud = pd.DataFrame({"word": ["slaps"], "up_votes": [500], "definition": ["Fuck yeah it's good"]})
+    out = build_slang_senses(wiki, ud, common=set())
+    assert out.values.tolist() == [["slaps", "Very good, excellent.", "wiktionary"]]
