@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from sklearn.metrics import cohen_kappa_score
 
+from vibecheck.config import BOOTSTRAP_N, SPLIT_SEED
 from vibecheck.evaluation.metrics import SCORE_COLUMNS, majority_label, paired_bootstrap, score, weighted_kappa
 
 
@@ -193,7 +194,8 @@ def test_bootstrap_interval_is_the_95_percent_one_from_full_size_resamples():
     rng = np.random.default_rng(3)
     s = scores_of(rng.uniform(size=75).tolist(), rng.uniform(size=75).tolist())
     d = s[s.system == "A"]["ndcg_at_10"].to_numpy() - s[s.system == "B"]["ndcg_at_10"].to_numpy()
-    means = d[np.random.default_rng(667).integers(0, 75, size=(10_000, 75))].mean(axis=1)
+    # d is in query_id order, as paired_bootstrap's pivot sorts it (scores_of zero-pads the ids).
+    means = d[np.random.default_rng(SPLIT_SEED).integers(0, 75, size=(BOOTSTRAP_N, 75))].mean(axis=1)
     assert paired_bootstrap(s, "A", "B") == pytest.approx((d.mean(), *np.percentile(means, [2.5, 97.5])))
 
 
@@ -230,6 +232,8 @@ def test_grades_outside_0_to_3_raise(grades):
         weighted_kappa(pd.Series([0, 1, 4]), pd.Series([0, 1, 1]))
     with pytest.raises(ValueError, match="0-3"):
         weighted_kappa(pd.Series([0, 1, 1.6]), pd.Series([0, 1, 1]))
+    with pytest.raises(ValueError, match="0-3"):
+        weighted_kappa(pd.Series([0, 1, 1]), pd.Series([0, 1, 4]))
     labels = pd.DataFrame({"query_id": ["q"], "gmap_id": ["x"], "labeler": ["J"], "grade": [7]})
     with pytest.raises(ValueError, match="0-3"):
         majority_label(labels)
