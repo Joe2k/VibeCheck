@@ -5,7 +5,7 @@ The rest of this file (setup, layout, contracts, code and PR rules) comes with T
 
 ## Shared data (Google Drive)
 
-**Team folder:** https://drive.google.com/drive/folders/1GK-Ajt4Z0rQgwzq7mkdiGaBgcS5YDcJ3
+**Team folder:** https://drive.google.com/drive/folders/1mWInU1vaMc5B0_GUJHhnHvIhg6wrFSxT
 
 - Data, models, the LLM cache and `.env` never go into git. Built files go to this folder instead.
 - The folder mirrors the repo's `data/` folder: copy `processed/` into `data/processed/` and you're ready to go.
