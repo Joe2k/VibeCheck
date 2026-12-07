@@ -35,6 +35,8 @@ class Bm25Index:
 
 def build_bm25(sentences: pd.DataFrame) -> Bm25Index:
     """Build the BM25 index from `sentences["lemmas"]` (sentence_id 0..n-1)."""
+    if not np.array_equal(sentences["sentence_id"].to_numpy(), np.arange(len(sentences))):
+        raise ValueError("sentences must be sorted by sentence_id, and the ids must be 0..n-1")
     postings: dict[str, dict[int, int]] = {}
     lengths = np.zeros(len(sentences), dtype=np.int32)
     for sid, lemmas in zip(sentences["sentence_id"], sentences["lemmas"], strict=True):
@@ -65,6 +67,10 @@ def keyword_search(
 ) -> list[tuple[int, float]]:
     """Top `k` (sentence_id, BM25 score), best first, ties by sentence_id; masked-out ids never count."""
     bm25 = index.bm25
+    if bm25 is None:
+        raise ValueError("this index has no BM25: run `uv run poe build_bm25`, which calls build_bm25()")
+    if mask is not None and len(mask) != len(bm25.lengths):
+        raise ValueError(f"mask has {len(mask)} entries, expected one per sentence ({len(bm25.lengths)})")
     scores = np.zeros(len(bm25.lengths))
     for term in lemmatize([text])[0].split():  # a repeated query word counts again, as in rank_bm25
         if term not in bm25.postings:

@@ -1,7 +1,9 @@
+import dataclasses
 import math
 import pickle
 
 import numpy as np
+import pytest
 from rank_bm25 import BM25Okapi
 
 from vibecheck.config import BM25_B, BM25_K1
@@ -42,8 +44,10 @@ def test_score_is_bm25_okapi(index):
             total += idf * tf * (BM25_K1 + 1) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * len(docs[sid]) / avg))
         return total
 
-    for sid, score in keyword_search(index, "quiet cozy study"):
-        assert math.isclose(score, expected(sid, ["quiet", "cozy", "study"]))
+    terms = ["quiet", "cozy", "study"]
+    want = {sid: expected(sid, terms) for sid in range(n) if expected(sid, terms) > 0}
+    got = dict(keyword_search(index, "quiet cozy study"))
+    assert got.keys() == want.keys() and all(math.isclose(got[sid], want[sid]) for sid in want)
 
 
 def test_results_are_best_first_with_ties_by_id_and_capped_at_k(index):
@@ -69,3 +73,17 @@ def test_saved_index_is_plain_data_so_any_script_can_load_it(index, tmp_path):
         assert type(pickle.load(f)) is dict
     back = load_bm25(tmp_path / "bm25.pkl")
     assert back.postings == index.bm25.postings and back.lengths.tolist() == index.bm25.lengths.tolist()
+
+
+def test_a_repeated_query_word_counts_again_like_rank_bm25(index):
+    once, twice = dict(keyword_search(index, "loud music")), dict(keyword_search(index, "loud music loud"))
+    assert twice[12] > once[12]
+
+
+def test_bad_inputs_fail_loudly(index):
+    with pytest.raises(ValueError, match="mask"):
+        keyword_search(index, "quiet", mask=np.array([True]))
+    with pytest.raises(ValueError, match="sentence_id"):
+        build_bm25(index.sentences.iloc[::-1])
+    with pytest.raises(ValueError, match="build_bm25"):
+        keyword_search(dataclasses.replace(index, bm25=None), "quiet")
