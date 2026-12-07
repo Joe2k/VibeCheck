@@ -4,15 +4,24 @@ import re
 
 from spacy.lang.en.stop_words import STOP_WORDS
 
-from vibecheck.data.google_local import GROUP_PATTERNS
+from vibecheck.config import CATEGORY_KEYWORDS
 from vibecheck.schema import Encoder, Expansion, SlangHit, SlangLexicon
 
 WORD = re.compile(r"[a-z]+")
 
 
+def _plural_pattern(words: list[str]) -> re.Pattern:
+    """Whole-word, case-insensitive match for `words` or their plurals ("bars", "cafes", "bakeries")."""
+    forms = [re.escape(w[:-1]) + "(?:y|ies)" if w.endswith("y") else re.escape(w) + "(?:e?s)?" for w in words]
+    return re.compile(r"\b(?:" + "|".join(forms) + r")\b", re.IGNORECASE)
+
+
+PLACE_TYPE_PATTERNS = {group: _plural_pattern(words) for group, words in CATEGORY_KEYWORDS.items()}
+
+
 def detect_place_type(query: str) -> str | None:
-    """ "cafe", "restaurant" or "bar" if the query names one (whole words, in that order), else None."""
-    for group, pattern in GROUP_PATTERNS.items():
+    """ "cafe", "restaurant" or "bar" if the query names one (first match in that order), else None."""
+    for group, pattern in PLACE_TYPE_PATTERNS.items():
         if pattern.search(query):
             return group
     return None
