@@ -36,3 +36,8 @@ def test_line_breaks_end_sentences(nlp):
     text = "Worth the wait.\n\nLil bloodies - delicious\nGreat staff"
     df = build_sentences(pd.DataFrame({"gmap_id": ["a"], "time": [1], "text": [text]}), nlp)
     assert df["text"].tolist() == ["Worth the wait.", "Lil bloodies - delicious", "Great staff"]
+
+
+def test_missing_review_text_gives_no_sentences(nlp):
+    reviews = pd.DataFrame({"gmap_id": ["a", "a"], "time": [2, 1], "text": [None, "Still here."]})
+    assert build_sentences(reviews, nlp)["text"].tolist() == ["Still here."]

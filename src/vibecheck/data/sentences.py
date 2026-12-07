@@ -32,12 +32,12 @@ def build_sentences(reviews: pd.DataFrame, nlp) -> pd.DataFrame:
     """One row per review sentence: sentence_id, gmap_id, text, lemmas.
 
     Rows sorted by gmap_id, review time (newest first), review row number, line, sentence position, so
-    sentence_id is the same on every machine. Fragments with no letters ("...") are dropped.
+    the same reviews always get the same sentence_ids. Fragments with no letters ("...") are dropped.
     """
     order = reviews.reset_index(drop=True).rename_axis("row").reset_index()
     order = order.sort_values(["gmap_id", "time", "row"], ascending=[True, False, True], kind="stable")
     # A line break always ends a sentence: spaCy often misses "...the wait.\n\nLil bloodies".
-    lines = order.assign(text=order["text"].map(str.splitlines)).explode("text").dropna(subset=["text"])
+    lines = order.assign(text=order["text"].fillna("").map(str.splitlines)).explode("text").dropna(subset=["text"])
     rows = []
     with nlp.select_pipes(enable=["senter"]):  # splitting needs only senter: same sentences, ~25x faster
         docs = nlp.pipe(lines["text"], batch_size=256)
@@ -55,5 +55,7 @@ if __name__ == "__main__":
         print(f"{SENTENCES_PATH.relative_to(ROOT)} already exists (--force rebuilds)")
         sys.exit()
     sentences = build_sentences(pd.read_parquet(REVIEWS_PATH, columns=["gmap_id", "time", "text"]), load_nlp())
-    sentences.to_parquet(SENTENCES_PATH, index=False)
+    partial = SENTENCES_PATH.with_name(SENTENCES_PATH.name + ".part")  # a crash never leaves a file the guard skips
+    sentences.to_parquet(partial, index=False)
+    partial.replace(SENTENCES_PATH)
     print(f"Saved {len(sentences):,} sentences to {SENTENCES_PATH.relative_to(ROOT)}")
