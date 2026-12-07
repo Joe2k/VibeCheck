@@ -1,6 +1,6 @@
 """Review sentences and their lemmas. Every lemma in the project goes through `lemmatize`.
 
-uv run python -m vibecheck.data.sentences [--force]    # sentences.parquet (Task 5)
+uv run python -m vibecheck.data.sentences [--force]    # sentences.parquet
 """
 
 import functools
@@ -39,6 +39,8 @@ def build_sentences(reviews: pd.DataFrame, nlp) -> pd.DataFrame:
     # A line break always ends a sentence: spaCy often misses "...the wait.\n\nLil bloodies".
     lines = order.assign(text=order["text"].fillna("").map(str.splitlines)).explode("text").dropna(subset=["text"])
     rows = []
+    if "senter" in nlp.disabled:  # a plain spacy.load() ships with senter off
+        nlp.enable_pipe("senter")
     with nlp.select_pipes(enable=["senter"]):  # splitting needs only senter: same sentences, ~25x faster
         docs = nlp.pipe(lines["text"], batch_size=256)
         for gmap_id, doc in zip(lines["gmap_id"], tqdm(docs, total=len(lines), desc="split"), strict=True):

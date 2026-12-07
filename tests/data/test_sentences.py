@@ -1,5 +1,7 @@
 import pandas as pd
+import spacy
 
+from vibecheck.config import SPACY_MODEL
 from vibecheck.data.sentences import build_sentences, lemmatize
 
 
@@ -41,3 +43,9 @@ def test_line_breaks_end_sentences(nlp):
 def test_missing_review_text_gives_no_sentences(nlp):
     reviews = pd.DataFrame({"gmap_id": ["a", "a"], "time": [2, 1], "text": [None, "Still here."]})
     assert build_sentences(reviews, nlp)["text"].tolist() == ["Still here."]
+
+
+def test_works_with_a_plain_spacy_model():
+    plain = spacy.load(SPACY_MODEL, exclude=["parser", "ner"])  # senter ships disabled
+    reviews = pd.DataFrame({"gmap_id": ["a"], "time": [1], "text": ["Cozy spot. Great coffee."]})
+    assert build_sentences(reviews, plain)["text"].tolist() == ["Cozy spot.", "Great coffee."]
