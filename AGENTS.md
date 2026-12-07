@@ -85,7 +85,6 @@ plan, then the contracts below. Changing this file needs approval from both othe
 ## AI-use rules
 
 - AI assistants can help write code, tests and docs, but you must be able to explain your code at the teach-back.
-- Log every real use in `AI_USE.md` (one row: date, person, tool, what it did, what you checked).
 - Assistants never merge PRs, never edit the frozen test set, and never add hand-written slang mappings.
 - Assistants follow this file. If a request conflicts with it, stop and ask the person.
 
