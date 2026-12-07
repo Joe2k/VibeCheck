@@ -69,12 +69,12 @@ def keyword_search(
 ) -> list[tuple[int, float]]:
     """Top `k` (sentence_id, BM25 score), best first, ties by sentence_id; masked-out ids never count."""
     bm25 = index.bm25
-    if k <= 0:
-        return []
     if bm25 is None:
         raise ValueError("this index has no BM25: run `uv run poe build_bm25`, which calls build_bm25()")
     if mask is not None and len(mask) != len(bm25.lengths):
         raise ValueError(f"mask has {len(mask)} entries, expected one per sentence ({len(bm25.lengths)})")
+    if k <= 0:
+        return []
     scores = np.zeros(len(bm25.lengths))
     for term in lemmatize([text])[0].split():  # a repeated query word counts again, as in rank_bm25
         if term not in bm25.postings:

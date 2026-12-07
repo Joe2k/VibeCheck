@@ -88,6 +88,8 @@ def test_bad_inputs_fail_loudly(index):
         build_bm25(index.sentences.iloc[::-1])
     with pytest.raises(ValueError, match="build_bm25"):
         keyword_search(dataclasses.replace(index, bm25=None), "quiet")
+    with pytest.raises(ValueError, match="build_bm25"):
+        keyword_search(dataclasses.replace(index, bm25=None), "quiet", k=0)  # k=0 doesn't hide a broken index
 
 
 def test_k_zero_or_less_returns_nothing(index):
