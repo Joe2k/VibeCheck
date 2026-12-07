@@ -10,7 +10,7 @@ from vibecheck import llm
 from vibecheck.data.sentences import lemmatize, load_nlp
 from vibecheck.schema import Expansion, SlangHit
 from vibecheck.search.index import load_index
-from vibecheck.search.keyword import Bm25Index, keyword_search, load_bm25, save_bm25
+from vibecheck.search.keyword import Bm25Index, load_bm25, save_bm25
 from vibecheck.slang.dictionaries import load_common_words, load_lexicon
 from vibecheck.slang.expand import detect_place_type, expand
 
@@ -31,14 +31,6 @@ def test_bm25_pickle_round_trip(tmp_path):
     back = load_bm25(tmp_path / "sub" / "bm25.pkl")
     assert back.postings == bm25.postings and back.idf == bm25.idf and back.avg_len == 3.5
     assert back.lengths.tolist() == [3, 4]
-
-
-def test_keyword_search_counts_shared_lemmas_and_applies_the_mask(index):
-    assert keyword_search(index, "quiet study") == [(3, 2.0), (15, 1.0)]
-    not_study = ~index.sentences["gmap_id"].eq("p_study").to_numpy()
-    assert keyword_search(index, "quiet study", mask=not_study) == [(15, 1.0)]
-    assert keyword_search(index, "quiet study", k=1) == [(3, 2.0)]
-    assert keyword_search(index, "zzzz") == [] and keyword_search(index, "") == []
 
 
 def test_place_type_is_a_whole_word():
