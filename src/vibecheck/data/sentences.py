@@ -33,6 +33,7 @@ def build_sentences(reviews: pd.DataFrame, nlp) -> pd.DataFrame:
 
     Rows sorted by gmap_id, review time (newest first), review row number, line, sentence position, so
     the same reviews always get the same sentence_ids. Fragments with no letters ("...") are dropped.
+    Turns on `nlp`'s senter if it's off (as in a plain spacy.load()), like load_nlp() does.
     """
     order = reviews.reset_index(drop=True).rename_axis("row").reset_index()
     order = order.sort_values(["gmap_id", "time", "row"], ascending=[True, False, True], kind="stable")
