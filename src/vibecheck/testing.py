@@ -4,14 +4,16 @@ Small enough to live in git, so nothing here needs the real data files.
 """
 
 import re
+from collections.abc import Iterable
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from vibecheck.data.sentences import lemmatize
 from vibecheck.evaluation.test_set import TEST_SET_COLUMNS
-from vibecheck.search.index import SearchIndex
-from vibecheck.search.keyword import build_bm25
+from vibecheck.search.index import IndexPaths, SearchIndex
+from vibecheck.search.keyword import build_bm25, save_bm25
 
 # Same columns as sf_places.parquet (the ones search uses).
 PLACES = pd.DataFrame(
@@ -140,3 +142,32 @@ def fake_index() -> SearchIndex:
         common_words=COMMON_WORDS,
         vibe_tags={},
     )
+
+
+VIBE_TAGS = {"p_cozy": ("comfy couches", "warm light"), "p_dive": ("cheap drinks",)}
+
+
+def write_fixture_files(folder: Path, skip: Iterable[str] = ()) -> IndexPaths:
+    """Save the fake world as the real index files in `folder`, leaving out the IndexPaths fields in `skip`."""
+    paths, index = IndexPaths.under(folder), fake_index()
+    sentences = index.sentences
+    writers = {
+        "sentences": lambda p: sentences.drop(columns="label").to_parquet(p, index=False),
+        "places": lambda p: PLACES.assign(MISC=None).to_parquet(p, index=False),
+        "embeddings": lambda p: np.save(p, index.embeddings),
+        "sentiment": lambda p: sentences[["sentence_id", "label"]].to_parquet(p, index=False),
+        "bm25": lambda p: save_bm25(build_bm25(sentences), p),
+        "slang_senses": lambda p: pd.DataFrame(
+            [(term, sense, source) for term, senses in LEXICON.items() for sense, source in senses],
+            columns=["term", "sense", "source"],
+        ).to_parquet(p, index=False),
+        "common_words": lambda p: p.write_text("\n".join(sorted(COMMON_WORDS)) + "\n", encoding="utf-8"),
+        "vibe_tags": lambda p: pd.DataFrame(
+            {"gmap_id": list(VIBE_TAGS), "phrases": [list(t) for t in VIBE_TAGS.values()]}
+        ).to_parquet(p, index=False),
+    }
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, write in writers.items():
+        if name not in skip:
+            write(getattr(paths, name))
+    return paths

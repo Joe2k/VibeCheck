@@ -2,7 +2,7 @@ import pytest
 
 from vibecheck import llm
 from vibecheck.data.sentences import load_nlp
-from vibecheck.testing import GRADES, LEXICON, TEST_SET, FakeEncoder, fake_index
+from vibecheck.testing import GRADES, LEXICON, TEST_SET, FakeEncoder, fake_index, write_fixture_files
 
 
 @pytest.fixture(autouse=True)
@@ -44,3 +44,9 @@ def test_set():
 @pytest.fixture
 def grades():
     return GRADES.copy()
+
+
+@pytest.fixture(name="write_fixture_files")
+def write_fixture_files_fixture():
+    """write_fixture_files(folder, skip=[...]) -> IndexPaths: the fixture world saved as parquet / npy / pkl."""
+    return write_fixture_files
