@@ -128,6 +128,7 @@ RETRIEVE_K = 200  # sentences each retriever returns
 TOP_K = 10  # places shown
 EVIDENCE_N = 3  # place score = sum of its best 3 sentences
 RRF_C = 60
+SEMANTIC_CHUNK = 65_536  # embedding rows scored at once: caps the float32 copy at ~200 MB
 BM25_K1 = 1.5
 BM25_B = 0.75
 
