@@ -57,7 +57,7 @@ build_embeddings = { cmd = "python -m vibecheck.features.embeddings", help = "em
 build_sentiment = { cmd = "python -m vibecheck.features.sentiment", help = "sentence_sentiment.parquet (Task 14)" }
 build_slang = { cmd = "python -m vibecheck.slang.dictionaries --build", help = "slang_senses.parquet + common_words.txt (Task 20)" }
 build_vibe_tags = { cmd = "python -m vibecheck.features.vibe_tags", help = "vibe_tags.parquet (Task 11)" }
-smoke = { cmd = "python -c \"print('poe smoke: not built yet (Task 17)')\"", help = "Every system returns results on 3 searches (Task 17)" }
+smoke = { cmd = "python -m vibecheck.search.smoke", help = "Every system returns results on 3 searches; fails if one finds nothing for \"cozy cafe\"" }
 demo = { cmd = "streamlit run src/vibecheck/app/demo.py", help = "Streamlit demo" }
 final = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/05_keyword_search.ipynb notebooks/06_semantic_search.ipynb notebooks/07_slang_expansion.ipynb notebooks/08_evaluation.ipynb", help = "Notebooks 05-08 (the final numbers)" }
 _places_reviews = "python -m vibecheck.data.google_local"
