@@ -228,7 +228,7 @@ def mean_scores(
 ) -> pd.DataFrame:
     """Mean P@5 / MRR / nDCG@10 per system (or per `by` column of `queries`, then system) over exactly `queries`.
 
-    Raises if any (query, system) is missing: score() only sees queries in the runs, so a gap would shrink the mean.
+    Raises if any (query, system) is missing, since a gap would shrink the mean: pass score() the query_ids and systems.
     """
     systems = list(systems)
     scores = scores[scores["query_id"].isin(queries["query_id"]) & scores["system"].isin(systems)]
