@@ -88,3 +88,24 @@ def test_plain_senses_are_not_shown_as_slang(tmp_path):
 def test_page_files_are_rechecked_on_every_load(client, path):
     response = client.get(path)
     assert response.status_code == 200 and response.headers["cache-control"] == "no-cache"
+
+
+def test_search_lists_the_words_it_looks_for_marking_the_ones_slang_added(client):
+    body = client.get("/api/search", params={"q": "boujee dinner spot", "system": "S4"}).json()
+    words = {k["word"]: k["from_slang"] for k in body["keywords"]}
+    assert words["dinner"] is False and words["fancy"] is True
+
+
+def test_each_evidence_line_says_what_matched_and_carries_its_whole_review(index, tmp_path):
+    sid = 0
+    gmap_id, line = index.sentences.loc[sid, ["gmap_id", "text"]]
+    review = f"First visit. {line} Would come back."
+    client = TestClient(create_app(index, cache_dir=tmp_path, reviews={gmap_id: [(review, 5.0)]}))
+    body = client.get("/api/search", params={"q": line, "system": "S3"}).json()
+    card = next(c for c in body["results"] if c["gmap_id"] == gmap_id)
+    ev = next(e for e in card["evidence"] if e["text"] == line)
+    assert ev["review"] == {"text": review, "rating": 5.0}
+    assert ev["matched"] and all(w.lower() in line.lower() for w in ev["matched"])
+    assert -1 <= ev["meaning"] <= 1
+    others = [e for c in body["results"] for e in c["evidence"] if c["gmap_id"] != gmap_id]
+    assert all(e["review"] is None for e in others)  # no review text for them: shown as the line only

@@ -366,3 +366,17 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* why a place matched */
+.keywords { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.keywords .label { margin-right: 4px; }
+.kw { padding: 2px 10px; background: var(--white); border: 2px solid var(--ink); border-radius: 999px; font-weight: 700; font-size: 14px; }
+.kw-slang { background: #ffd6e8; }
+.kw-note { color: var(--soft); font-size: 13px; margin-left: 4px; }
+.quotes q { quotes: "\201C" "\201D"; }
+.why-line { margin-top: 4px; font-size: 13px; color: var(--soft); }
+.why-line b { color: var(--ink); }
+.full-review { margin-top: 4px; font-size: 14px; }
+.full-review summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--ink); text-decoration: underline; }
+.full-review p { margin: 6px 0 0; line-height: 1.5; }
+.full-review mark.picked { background: #fff1a8; border-radius: 4px; padding: 0 2px; }

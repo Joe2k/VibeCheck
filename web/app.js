@@ -49,6 +49,27 @@ function highlight(text, terms) {
   return html.replace(new RegExp(`\\b(${stems.join("|")})[a-z]*`, "gi"), "<mark>$&</mark>");
 }
 
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function markWords(text, words) {
+  const html = esc(text);
+  if (!words.length) return html;
+  return html.replace(new RegExp(`\\b(${words.map((w) => reEsc(esc(w))).join("|")})\\b`, "gi"), "<mark>$&</mark>");
+}
+function evidenceHTML(e) {
+  const shared = e.matched.length
+    ? `Shares <b>${e.matched.map(esc).join(", ")}</b> with your search`
+    : "No shared words: found by meaning";
+  const why = `<div class="why-line">${shared} · meaning match ${e.meaning.toFixed(2)}</div>`;
+  let full = "";
+  if (e.review) {
+    const r = e.review.text, at = r.indexOf(e.text);
+    const body = at < 0 ? markWords(r, e.matched)
+      : `${esc(r.slice(0, at))}<mark class="picked">${markWords(e.text, e.matched)}</mark>${esc(r.slice(at + e.text.length))}`;
+    full = `<details class="full-review"><summary>Full review · ${STAR} ${e.review.rating.toFixed(0)}</summary><p>${body}</p></details>`;
+  }
+  return `<li><q>${markWords(e.text, e.matched)}</q>${why}${full}</li>`;
+}
+
 function cardHTML(c, terms, vs = "") {
   const meta = [
     c.group ? `<span class="group-pill ${esc(c.group)}">${esc(c.group)}</span>` : "",
@@ -59,7 +80,9 @@ function cardHTML(c, terms, vs = "") {
     vs ? `<span class="vs-note">${esc(vs)}</span>` : "",
   ].join("");
   const tags = c.vibe_tags.length ? `<div class="tags">${c.vibe_tags.slice(0, 4).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : "";
-  const quotes = c.evidence_texts.slice(0, 3).map((t) => `<li>${highlight(t, terms)}</li>`).join("");
+  const quotes = c.evidence
+    ? c.evidence.slice(0, 3).map(evidenceHTML).join("")
+    : c.evidence_texts.slice(0, 3).map((t) => `<li>${highlight(t, terms)}</li>`).join("");
   return `<li class="card" tabindex="0" data-id="${esc(c.gmap_id)}" data-group="${esc(c.group)}" aria-label="${c.rank}. ${esc(c.name)}">
     <div class="rank" aria-hidden="true">${c.rank}</div>
     <h3 class="card-name">${esc(c.name)}</h3>
@@ -113,8 +136,10 @@ function renderSlang(body) {
   const strip = $("#slang-strip");
   const hits = body.slang.map((h) => `<span class="slang-hit"><b>${esc(h.term)}</b> → ${esc(h.meaning)} <span class="src">${esc(h.source.replace("_", " "))}</span></span>`).join("");
   const searched = body.searched_for !== body.query ? `<p class="searched-for">So we searched for: <code>${esc(body.searched_for)}</code></p>` : "";
-  strip.innerHTML = hits ? `<span class="label">Slang we caught:</span>${hits}${searched}` : "";
-  strip.hidden = !hits;
+  const kws = (body.keywords || []).map((k) => `<span class="kw${k.from_slang ? " kw-slang" : ""}">${esc(k.word)}</span>`).join("");
+  const words = kws ? `<p class="keywords"><span class="label">Words we look for:</span>${kws}<span class="kw-note">${body.slang.length ? "pink = added from slang · " : ""}meaning search also reads your whole search</span></p>` : "";
+  strip.innerHTML = (hits ? `<span class="label">Slang we caught:</span>${hits}${searched}` : "") + words;
+  strip.hidden = !(hits || words);
 }
 
 let searchSeq = 0;

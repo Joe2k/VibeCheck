@@ -19,7 +19,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from vibecheck.app import explorer
+from vibecheck.app import explorer, why
 from vibecheck.app.view import NOTE, UNSUPPORTED
 from vibecheck.config import (
     GRADES_PATH,
@@ -38,12 +38,14 @@ from vibecheck.search.index import SearchIndex, load_index, place_card
 from vibecheck.search.systems import SYSTEMS
 from vibecheck.slang.expand import expanded_text
 
-# Hand-written test searches (frozen test set), one per kind: clicking one runs it.
+# Test searches where VibeCheck (S4 and S6) scored best (nDCG@10 0.93 to 1.00), mostly slang; 2 are ours.
 EXAMPLES = (
-    "bougie cocktail lounge",
+    "vibey places to eat",
+    "lowkey hangouts",
+    "good food no cap",
     "dumplings that go crazy",
     "spot where the staff is mad friendly",
-    "quiet bar where we can actually talk",
+    "dog friendly cafes",
 )
 LIVE_SYSTEMS = tuple(s for s in SYSTEMS if s != "S5")  # S5 calls a paid LLM on every search
 SYSTEM_NAMES = {
@@ -97,20 +99,29 @@ def systems() -> dict:
 
 
 @router.get("/search")
-def search_places(index: Index, q: str, system: str = "S4", k: int = TOP_K) -> dict:
-    """Ranked place cards, the slang found and what was actually searched for."""
+def search_places(index: Index, request: Request, q: str, system: str = "S4", k: int = TOP_K) -> dict:
+    """Ranked place cards, the slang found, what was actually searched for and why each place matched."""
     if system not in LIVE_SYSTEMS:
         raise HTTPException(400, f"system must be one of {', '.join(LIVE_SYSTEMS)}")
     with SEARCH_SLOTS:
         results = search(index, q, system, k=max(1, min(k, WEB_MAX_K)))
     hits = results[0].slang if results else ()
+    searched_for = expanded_text(q, hits)
+    words = why.keywords(q, searched_for)
+    query_vec = np.asarray(index.encoder.encode([searched_for], normalize_embeddings=True)[0], dtype=np.float32)
+    reviews, lemmas = request.app.state.reviews, {w["word"] for w in words}
     return {
         "query": q,
         "system": system,
         "slang": [asdict(h) for h in hits],
-        "searched_for": expanded_text(q, hits),
+        "searched_for": searched_for,
+        "keywords": words,
         "note": NOTE if UNSUPPORTED.search(q) else None,
-        "results": [card_json(index, place_card(index, r), i) for i, r in enumerate(results, 1)],
+        "results": [
+            card_json(index, place_card(index, r), i)
+            | {"evidence": why.evidence(index, reviews, r.gmap_id, r.evidence, lemmas, query_vec)}
+            for i, r in enumerate(results, 1)
+        ],
     }
 
 
@@ -164,8 +175,11 @@ def explore_scores() -> dict:
     return explorer.engine_scores(runs, grades, test_set, SCORE_NAMES)
 
 
-def create_app(index: SearchIndex | None = None, cache_dir: Path | None = None) -> FastAPI:
-    """The app. With no `index`, loads the real one (or the fake world if VIBECHECK_FAKE=1) at startup."""
+def create_app(
+    index: SearchIndex | None = None, cache_dir: Path | None = None, reviews: why.Reviews | None = None
+) -> FastAPI:
+    """The app. With no `index`, loads the real one and the full reviews (or the fake world if VIBECHECK_FAKE=1)
+    at startup. With an `index`, full reviews come from `reviews` only."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -176,6 +190,7 @@ def create_app(index: SearchIndex | None = None, cache_dir: Path | None = None) 
                 app.state.index = fake_index()
             else:
                 app.state.index = load_index()
+                app.state.reviews = why.load_reviews()
                 for system in LIVE_SYSTEMS:  # load every model now so the first visitor doesn't wait
                     search(app.state.index, EXAMPLES[0], system)
         yield
@@ -183,6 +198,7 @@ def create_app(index: SearchIndex | None = None, cache_dir: Path | None = None) 
     app = FastAPI(title="VibeCheck", lifespan=lifespan)
     fake = os.environ.get("VIBECHECK_FAKE")
     app.state.index = index
+    app.state.reviews = reviews or {}
     app.state.cache_dir = cache_dir or (Path(tempfile.gettempdir()) / "vibecheck-fake" if fake else WEB_CACHE_DIR)
     app.add_middleware(GZipMiddleware, minimum_size=1000)
 
