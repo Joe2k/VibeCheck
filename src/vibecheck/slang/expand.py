@@ -15,11 +15,13 @@ from vibecheck.config import (
     PLAIN_WORDS_KEPT,
     REAL_WORD_ZIPF,
     SENSE_ANCHOR,
+    SENSE_ANCHOR_WEIGHT,
 )
 from vibecheck.data.sentences import lemmatize
 from vibecheck.schema import Encoder, Expansion, SlangHit, SlangLexicon
 
 WORD = re.compile(r"[a-z]+")
+CONTRACTION = re.compile(r"[a-z]+['\u2019][a-z]+")  # "he's", "I'd": spaCy lemmas "s", "d"
 NEGATION = re.compile(r"\b(?:without|not|rather than|except)\b", re.IGNORECASE)
 
 
@@ -45,9 +47,15 @@ def detect_place_type(query: str) -> str | None:
     return None
 
 
-def _skip(word: str, lemma: str) -> bool:
-    """Stopwords, contractions ("isnt" -> "not") and place-type words are never slang."""
-    return word in STOP_WORDS or lemma in STOP_WORDS or any(p.fullmatch(word) for p in PLACE_TYPE_PATTERNS.values())
+def _skip(word: str, lemma: str, contractions: set[str]) -> bool:
+    """Stopwords, contractions ("he's", "isnt" -> "not"), single letters and place-type words are never slang."""
+    return (
+        len(word) == 1
+        or word in contractions
+        or word in STOP_WORDS
+        or lemma in STOP_WORDS
+        or any(p.fullmatch(word) for p in PLACE_TYPE_PATTERNS.values())
+    )
 
 
 def _usable(lexicon: SlangLexicon, term: str, common: frozenset[str]) -> bool:
@@ -67,14 +75,15 @@ def _edits1(word: str) -> set[str]:
 
 def _match(lexicon: SlangLexicon, word: str, lemma: str, common: frozenset[str]) -> str | None:
     """The lexicon term for `word`: itself, its base form, or its dropped-g form ("poppin" -> "popping"), the
-    first with a Wiktionary sense winning. Else, for a 5+ letter word that isn't real English, the nearest term
-    within edit distance 1 ("boujie" -> "boujee", but never "hangouts" -> "handouts")."""
+    first with a Wiktionary sense winning. Else, for a 5+ letter word that isn't real English or a common review
+    word, the nearest term within edit distance 1 ("boujie" -> "boujee", never "hangouts" or "birria")."""
     forms = [word, lemma] + ([word + "g"] if word.endswith("in") else [])
     found = [f for f in dict.fromkeys(forms) if _usable(lexicon, f, common)]
     curated = [f for f in found if any(source == "wiktionary" for _, source in lexicon[f])]
     if found:
         return (curated or found)[0]
-    if len(word) < FUZZY_MIN_LEN or max(zipf_frequency(word, "en"), zipf_frequency(lemma, "en")) >= REAL_WORD_ZIPF:
+    real = max(zipf_frequency(word, "en"), zipf_frequency(lemma, "en")) >= REAL_WORD_ZIPF
+    if real or word in common or lemma in common or len(word) < FUZZY_MIN_LEN:
         return None
     near = sorted(t for t in _edits1(word) if t not in common and t in lexicon)
     return near[0] if near else None
@@ -83,6 +92,7 @@ def _match(lexicon: SlangLexicon, word: str, lemma: str, common: frozenset[str])
 def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> list[str]:
     """Lexicon terms in the query, two-word phrases first (by spelling or base form), in query order."""
     tokens = words(query)
+    contractions = set(words(" ".join(CONTRACTION.findall(query.lower()))))
     lemmas = [lemma or token for token, lemma in zip(tokens, lemmatize(tokens), strict=True)] if tokens else []
     found, i = [], 0
     while i < len(tokens):
@@ -92,7 +102,7 @@ def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> lis
             found.append(phrase)
             i += 2
             continue
-        term = None if _skip(tokens[i], lemmas[i]) else _match(lexicon, tokens[i], lemmas[i], common)
+        term = None if _skip(tokens[i], lemmas[i], contractions) else _match(lexicon, tokens[i], lemmas[i], common)
         if term:
             found.append(term)
         i += 1
@@ -103,7 +113,8 @@ def choose_sense(
     encoder: Encoder, query: str, senses: list[tuple[str, str]], contexts: np.ndarray | None = None
 ) -> tuple[str, str]:
     """The (sense, source) that best fits a place review (cosine to SENSE_ANCHOR) plus, when given, the review
-    sentences that use the word in a context like the query's (mean cosine to `contexts`): a Lesk-style choice.
+    sentences that use the word in a context like the query's (mean cosine to `contexts`, which then outweighs the
+    anchor): a Lesk-style choice.
     The query itself isn't scored: the encoder doesn't know slang, so it matched spellings ("slaps" -> slap bass).
     """
     if len(senses) == 1 or encoder is None:
@@ -111,7 +122,7 @@ def choose_sense(
     vecs = encoder.encode([SENSE_ANCHOR] + [sense for sense, _ in senses], normalize_embeddings=True)
     scores = vecs[1:] @ vecs[0]
     if contexts is not None and len(contexts):
-        scores = scores + (vecs[1:] @ np.asarray(contexts, dtype=np.float32).T).mean(axis=1)
+        scores = SENSE_ANCHOR_WEIGHT * scores + (vecs[1:] @ np.asarray(contexts, dtype=np.float32).T).mean(axis=1)
     return senses[int(np.argmax(scores))]
 
 

@@ -134,3 +134,22 @@ def test_plain_words_stop_at_a_negation():
 
 def test_a_sense_that_adds_no_new_word_is_not_a_hit(encoder):
     assert expand({"trendy": [("A trendy person.", "wiktionary")]}, encoder, "trendy cafe").hits == ()
+
+
+def test_common_words_are_never_fuzzy_matched_even_if_rare_in_english():
+    lexicon = {"birra": [("A gag.", "urban_dictionary")], "gochi": [("Good look.", "urban_dictionary")]}
+    assert spot_slang(lexicon, "birria tacos, mochi", frozenset({"birria", "mochi"})) == []
+
+
+def test_contraction_pieces_and_single_letters_are_not_slang():
+    lexicon = {t: [("An exceptional specimen.", "wiktionary"), ("A letter.", "literal")] for t in "sdxu"}
+    assert spot_slang(lexicon, "he's chill, I'd go, x u", frozenset("sdxu")) == []
+
+
+def test_review_context_outweighs_the_anchor(monkeypatch):
+    # "dimly lit": the anchor leans to the slang sense, the review sentences clearly to the plain one.
+    senses = [("Food and fun.", "wiktionary"), ("Dim lamps.", "literal")]
+    monkeypatch.setattr(expand_module, "SENSE_ANCHOR", "food fun")
+    enc = SpellingEncoder()
+    assert choose_sense(enc, "dimly lit bar", senses) == senses[0]
+    assert choose_sense(enc, "dimly lit bar", senses, enc.encode(["dim lamps", "dim lamps here"])) == senses[1]
