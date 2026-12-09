@@ -1,6 +1,8 @@
 """Data for the web app's Explore page, computed once from the index and cached as JSON."""
 
 import json
+import os
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
@@ -10,28 +12,30 @@ from scipy.sparse import csr_matrix
 from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE
 
-from vibecheck.config import SPLIT_SEED
+from vibecheck.config import SENTIMENT_LABELS, SPLIT_SEED, TSNE_MIN_PLACES, TSNE_PERPLEXITY
 from vibecheck.evaluation.metrics import mean_scores, score
 from vibecheck.search.index import SearchIndex
 
-LABELS = ("positive", "neutral", "negative")
-TSNE_MIN_PLACES = 100  # t-SNE needs many more points than its perplexity; tiny worlds get PCA only
-
 
 def cached(path: Path, build: Callable[[], object]) -> object:
-    """JSON at `path`, or build it, write it and return it."""
+    """JSON at `path`, or build it, write it and return it.
+
+    ponytail: keyed by the caller (place count), not by the embeddings; delete web_cache/ after rebuilding the index.
+    """
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     value = build()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value), encoding="utf-8")
+    tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(value), encoding="utf-8")
+    os.replace(tmp, path)  # readers never see a half-written file
     return value
 
 
 def sentiment_counts(index: SearchIndex) -> pd.DataFrame:
     """Rows gmap_id, columns positive / neutral / negative: how many of its review sentences have each label."""
     counts = index.sentences.groupby(["gmap_id", "label"]).size().unstack(fill_value=0)
-    return counts.reindex(columns=list(LABELS), fill_value=0)
+    return counts.reindex(columns=list(SENTIMENT_LABELS), fill_value=0)
 
 
 def place_vectors(index: SearchIndex) -> tuple[np.ndarray, pd.Index]:
@@ -48,12 +52,13 @@ def layout_2d(vectors: np.ndarray) -> np.ndarray:
     if len(vectors) < TSNE_MIN_PLACES:
         xy = reduced[:, :2] if reduced.shape[1] >= 2 else np.column_stack([reduced[:, 0], np.zeros(len(reduced))])
     else:
-        xy = TSNE(n_components=2, perplexity=30, init="pca", random_state=SPLIT_SEED).fit_transform(reduced)
+        tsne = TSNE(n_components=2, perplexity=TSNE_PERPLEXITY, init="pca", random_state=SPLIT_SEED)
+        xy = tsne.fit_transform(reduced)
     span = np.ptp(xy, axis=0).clip(1e-9)
     return (xy - xy.min(axis=0)) / span  # 0..1 on both axes
 
 
-def _num(value: object) -> float | None:
+def num(value: object) -> float | None:
     """A float, or None for missing values (JSON has no NaN)."""
     return None if value is None or pd.isna(value) else float(value)
 
@@ -74,11 +79,11 @@ def place_points(index: SearchIndex) -> list[dict]:
                 "name": place["name"],
                 "group": place["group"],
                 "category": category[0] if category is not None and len(category) else "",
-                "rating": _num(place.get("avg_rating")),
+                "rating": num(place.get("avg_rating")),
                 "reviews": int(place.get("num_of_reviews", 0) or 0),
                 "price": place.get("price") if isinstance(place.get("price"), str) else None,
-                "lat": _num(place.get("lat")),
-                "lon": _num(place.get("lon")),
+                "lat": num(place.get("lat")),
+                "lon": num(place.get("lon")),
                 "x": round(float(xy[i, 0]), 4),
                 "y": round(float(xy[i, 1]), 4),
                 "n": n,
@@ -99,7 +104,7 @@ def summary(index: SearchIndex) -> dict:
         "places": len(index.places),
         "sentences": len(index.sentences),
         "groups": {g: int(n) for g, n in groups.items()},
-        "sentiment": {label: int(labels.get(label, 0)) for label in LABELS},
+        "sentiment": {label: int(labels.get(label, 0)) for label in SENTIMENT_LABELS},
         "slang_terms": len(index.lexicon),
         "slang_senses": len(senses),
         "slang_sources": {s: int(n) for s, n in pd.Series(senses).value_counts().items()} if senses else {},

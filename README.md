@@ -74,8 +74,9 @@ VIBECHECK_FAKE=1 uv run poe web     # instant, on the 6-place test world, for UI
 
 S5 isn't live on the site: it calls a paid LLM on every search.
 
-**Deploy (Fly.io, about $2 to $3 for 3 days).** From the repo root, with `data/processed/` and
-`data/eval/` filled in:
+**Deploy (Fly.io, about $2 to $3 for 3 days).** From the repo root, with `data/processed/` (including
+`web_cache/`, made the first time you open Explore locally) and `data/eval/` filled in. `data/` must be a
+real folder, not a symlink:
 
 ```bash
 fly launch --copy-config --no-deploy   # pick a unique app name if vibecheck-sf is taken

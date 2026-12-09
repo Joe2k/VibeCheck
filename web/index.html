@@ -215,14 +215,15 @@
     </section>
   </main>
 
-  <div id="place-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <dialog id="place-sheet" class="sheet" aria-labelledby="sheet-title">
     <div class="sheet-card sticker">
-      <button class="sheet-close" type="button" aria-label="Close">
+      <button class="sheet-close" type="button" aria-label="Close" autofocus>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+      <h2 id="sheet-title">Loading…</h2>
       <div id="sheet-body"></div>
     </div>
-  </div>
+  </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/static/app.js" type="module"></script>

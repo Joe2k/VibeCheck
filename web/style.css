@@ -96,7 +96,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .searchbar:focus-within { transform: translate(-2px, -2px); box-shadow: 11px 11px 0 var(--pink); }
 .searchbar-icon { width: 28px; height: 28px; flex: none; color: var(--ink); }
 .searchbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 600 clamp(18px, 2.4vw, 24px)/1.2 var(--head); padding: 12px 4px; }
-.searchbar input::placeholder { color: #a79fbc; }
+.searchbar input::placeholder { color: #756d8a; }
 .searchbar input::-webkit-search-cancel-button { filter: grayscale(1); }
 
 .btn {
@@ -108,7 +108,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 }
 .btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
 .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.btn-pink { background: var(--pink); color: var(--white); }
+.btn-pink { background: var(--pink); color: var(--ink); }
 .btn-ink { background: var(--ink); color: var(--white); }
 .searchbar .btn { box-shadow: none; border-width: 3px; min-height: 52px; }
 .searchbar .btn:hover { transform: none; filter: brightness(1.08); }
@@ -209,7 +209,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 /* leaflet numbered pins */
 .pin { display: grid; place-items: center; width: 30px; height: 30px; border: 3px solid var(--ink); border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); background: var(--yellow); box-shadow: 2px 2px 0 var(--ink); }
 .pin span { transform: rotate(45deg); font: 700 13px var(--head); }
-.pin.is-hot { background: var(--pink); color: var(--white); }
+.pin.is-hot { background: var(--pink); color: var(--ink); }
 .leaflet-container { font-family: var(--body); }
 .leaflet-popup-content-wrapper { border: var(--border); border-radius: 14px; box-shadow: var(--shadow-sm); }
 .leaflet-popup-content { font: 600 14px/1.4 var(--body); margin: 10px 14px; }
@@ -236,7 +236,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .panel-head p { margin: 4px 0 0; max-width: 720px; }
 .tag-sticker { flex: none; font: 600 14px/1 var(--head); padding: 8px 12px; border: 2.5px solid var(--ink); border-radius: 999px; transform: rotate(4deg); white-space: nowrap; box-shadow: 2px 2px 0 var(--ink); }
 .tag-violet { background: var(--violet); color: var(--white); } .tag-yellow { background: var(--yellow); }
-.tag-pink { background: var(--pink); color: var(--white); } .tag-teal { background: var(--teal); color: var(--ink); }
+.tag-pink { background: var(--pink); color: var(--ink); } .tag-teal { background: var(--teal); color: var(--ink); }
 .panel-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .field input, .inline-form input, .meter-form input {
   min-height: 46px; padding: 8px 14px; background: var(--white);
@@ -254,7 +254,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .mood-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; font-weight: 800; text-transform: capitalize; }
 .mood-bar { display: flex; height: 30px; border: var(--border); border-radius: 10px; overflow: hidden; }
 .mood-bar span { display: grid; place-items: center; font: 600 13px var(--head); min-width: 0; overflow: hidden; white-space: nowrap; }
-.m-pos { background: var(--teal); } .m-neu { background: var(--lav); } .m-neg { background: var(--pink); color: var(--white); }
+.m-pos { background: var(--teal); } .m-neu { background: var(--lav); } .m-neg { background: var(--pink); color: var(--ink); }
 .mood-legend { display: flex; gap: 16px; font-size: 14px; font-weight: 700; color: var(--soft); }
 .mood-legend i { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
 .toplists { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -301,7 +301,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .step:nth-child(even) { transform: rotate(1deg); } .step:nth-child(odd) { transform: rotate(-1deg); }
 .step-n { display: grid; place-items: center; width: 48px; height: 48px; border: var(--border); border-radius: 14px; font: 700 24px var(--head); margin-bottom: 14px; }
 .step p { margin: 0; color: var(--soft); }
-.bg-yellow { background: var(--yellow); } .bg-pink { background: var(--pink); color: var(--white); }
+.bg-yellow { background: var(--yellow); } .bg-pink { background: var(--pink); color: var(--ink); }
 .bg-teal { background: var(--teal); } .bg-violet { background: var(--violet); color: var(--white); }
 .engines { padding: 24px; }
 .engine-list { display: grid; grid-template-columns: 70px 1fr; gap: 10px 16px; margin: 16px 0; }
@@ -310,7 +310,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .credits { margin-top: 28px; font-size: 14px; text-align: center; }
 
 /* place sheet */
-.sheet { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(29, 22, 49, .45); animation: fade .18s ease-out; }
+.sheet { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 20px; background: transparent; color: inherit; }
+.sheet[open] { display: grid; place-items: center; animation: fade .18s ease-out; }
+.sheet::backdrop { background: rgba(29, 22, 49, .45); }
 @keyframes fade { from { opacity: 0; } }
 .sheet-card { position: relative; width: min(640px, 100%); max-height: 86vh; overflow: auto; padding: 26px 26px 24px; animation: pop .28s var(--ease); }
 .sheet-close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; display: grid; place-items: center; background: var(--white); border: var(--border); border-radius: 12px; cursor: pointer; }

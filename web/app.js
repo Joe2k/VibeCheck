@@ -87,7 +87,7 @@ function drawPins(cards) {
   const pts = [];
   cards.forEach((c) => {
     if (c.lat == null || c.lon == null) return;
-    const icon = L.divIcon({ className: "", html: `<div class="pin"><span>${c.rank}</span></div>`, iconSize: [30, 30], iconAnchor: [4, 30] });
+    const icon = L.divIcon({ className: "", html: `<div class="pin"><span>${c.rank}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 36] });
     const m = L.marker([c.lat, c.lon], { icon, title: c.name, keyboard: false })
       .bindPopup(`<b>${esc(c.name)}</b><br>${esc(c.address || "")}`)
       .on("mouseover", () => hot(c.gmap_id, true))
@@ -116,9 +116,11 @@ function renderSlang(body) {
   strip.hidden = !hits;
 }
 
+let searchSeq = 0;
 async function runSearch(q, { push = true } = {}) {
   q = q.trim();
   if (!q) return;
+  const seq = ++searchSeq;
   state.query = q;
   $("#q").value = q;
   if (push) history.replaceState(null, "", `?q=${encodeURIComponent(q)}&s=${state.system}${state.compare ? "&compare=1" : ""}${location.hash || "#search"}`);
@@ -135,7 +137,7 @@ async function runSearch(q, { push = true } = {}) {
       api("/api/search", { q, system: state.system }),
       state.compare ? api("/api/search", { q, system: "S1" }) : null,
     ]);
-    if (state.query !== q) return; // a newer search started
+    if (seq !== searchSeq) return; // a newer search (or engine / compare change) started
     const terms = highlightTerms(main.searched_for, q);
     renderSlang(main);
     $("#col-main-title").textContent = state.compare ? `VibeCheck (${state.system})` : "Top places";
@@ -144,12 +146,13 @@ async function runSearch(q, { push = true } = {}) {
     $("#results-wrap").classList.toggle("comparing", state.compare);
     if (kw) $("#results-compare").innerHTML = kw.results.map((c) => cardHTML(c, highlightTerms(q))).join("");
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    const note = /\b(cheap|expensive|in the)\b/i.test(q) ? ' <span class="note">Heads up: we can\'t filter by price or neighbourhood, only by what reviews say.</span>' : "";
+    const note = main.note ? ` <span class="note">Heads up: ${esc(main.note)}. We only go by what reviews say.</span>` : "";
     status.innerHTML = main.results.length
       ? `${main.results.length} places in ${secs}s.${note}`
       : `No places matched. Try other words.${note}`;
     drawPins(main.results);
   } catch (err) {
+    if (seq !== searchSeq) return;
     status.textContent = `Something went wrong: ${err.message}`;
     $("#results").innerHTML = "";
   }
@@ -171,15 +174,16 @@ function wireResults(list) {
 }
 
 /* ---------------- place sheet ---------------- */
-let lastFocus = null;
+let placeSeq = 0;
 async function openPlace(id) {
-  lastFocus = document.activeElement;
-  const sheet = $("#place-sheet");
+  const seq = ++placeSeq;
+  $("#sheet-title").textContent = "Loading…";
   $("#sheet-body").innerHTML = '<div class="skeleton"></div>';
-  sheet.hidden = false;
-  $(".sheet-close").focus();
+  if (!$("#place-sheet").open) $("#place-sheet").showModal();
   try {
     const p = await api(`/api/place/${encodeURIComponent(id)}`);
+    if (seq !== placeSeq) return; // another place was opened since
+    $("#sheet-title").textContent = p.name;
     const total = p.sentiment.positive + p.sentiment.neutral + p.sentiment.negative || 1;
     const pct = (n) => Math.round((100 * n) / total);
     const bar = `<div class="mood-bar" role="img" aria-label="${pct(p.sentiment.positive)}% positive, ${pct(p.sentiment.neutral)}% neutral, ${pct(p.sentiment.negative)}% negative">
@@ -188,20 +192,20 @@ async function openPlace(id) {
       <span class="m-neg" style="width:${pct(p.sentiment.negative)}%">${pct(p.sentiment.negative) > 6 ? pct(p.sentiment.negative) + "%" : ""}</span></div>`;
     const samples = Object.entries(p.samples).filter(([, s]) => s.length)
       .map(([label, s]) => `<h3>${esc(label)}</h3><ul class="quotes">${s.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`).join("");
-    $("#sheet-body").innerHTML = `<h2 id="sheet-title">${esc(p.name)}</h2>
-      <p class="muted">${fmt.format(total)} review sentences, labeled by our sentiment model.</p>
+    $("#sheet-body").innerHTML = `<p class="muted">${fmt.format(total)} review sentences, labeled by our sentiment model.</p>
       ${bar}
       <div class="mood-legend" style="margin-top:10px"><span><i class="m-pos"></i>positive</span><span><i class="m-neu"></i>neutral</span><span><i class="m-neg"></i>negative</span></div>
       ${p.tags.length ? `<h3>Vibe tags</h3><div class="tags">${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
       ${samples}`;
   } catch (err) {
+    if (seq !== placeSeq) return;
+    $("#sheet-title").textContent = "Oops";
     $("#sheet-body").innerHTML = `<p class="empty">Couldn't load this place: ${esc(err.message)}</p>`;
   }
 }
-function closeSheet() { $("#place-sheet").hidden = true; lastFocus?.focus?.(); }
-$(".sheet-close").addEventListener("click", closeSheet);
-$("#place-sheet").addEventListener("click", (e) => { if (e.target.id === "place-sheet") closeSheet(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#place-sheet").hidden) closeSheet(); });
+// <dialog> handles Esc, focus trap and focus return; clicks on the dim area (the dialog itself) close it.
+$(".sheet-close").addEventListener("click", () => $("#place-sheet").close());
+$("#place-sheet").addEventListener("click", (e) => { if (e.target.id === "place-sheet") e.target.close(); });
 
 /* ---------------- explore ---------------- */
 const explore = {
@@ -222,6 +226,7 @@ const explore = {
       meter.init();
       scores.init();
     } catch (err) {
+      this.loaded = false; // try again next time the tab opens
       $("#stats").innerHTML = `<p class="empty">Couldn't load the data: ${esc(err.message)}</p>`;
     }
   },
@@ -323,6 +328,7 @@ const vibe = {
       this.hit(e);
     });
     this.canvas.addEventListener("pointerup", (e) => { const wasDrag = drag?.moved; drag = null; if (!wasDrag) { this.hit(e); if (this.hover) openPlace(this.hover.id); } });
+    this.canvas.addEventListener("pointercancel", () => { drag = null; });
     this.canvas.addEventListener("pointerleave", () => { this.hover = null; $("#vibe-tip").hidden = true; this.draw(); });
     this.canvas.addEventListener("wheel", (e) => {
       e.preventDefault();

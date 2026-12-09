@@ -14,6 +14,8 @@ def test_search_returns_ranked_cards_with_slang(client):
     top = body["results"][0]
     assert top["rank"] == 1 and top["name"] == "Gilded Steakhouse" and top["evidence_texts"]
     assert body["slang"][0]["term"] == "boujee" and "fancy" in body["searched_for"].lower()
+    assert {"group", "vibe_tags", "maps_url", "lat", "lon", "num_reviews"} <= top.keys()  # fields app.js reads
+    assert body["note"] is None
 
 
 def test_keyword_search_searches_the_words_as_typed(client):
@@ -30,9 +32,13 @@ def test_blank_search_is_empty_not_an_error(client):
     assert client.get("/api/search", params={"q": " ?! "}).json()["results"] == []
 
 
-def test_compare_puts_vibecheck_next_to_keyword(client):
-    body = client.get("/api/compare", params={"q": "cheap bar in the Mission"}).json()
-    assert {"vibecheck", "keyword", "slang"} <= body.keys() and "neighbourhood" in body["note"]
+def test_search_notes_what_it_cannot_do(client):
+    assert "neighbourhood" in client.get("/api/search", params={"q": "cheap bar in the Mission"}).json()["note"]
+
+
+@pytest.mark.parametrize(("k", "most"), [(0, 1), (500, 20)])
+def test_k_is_clamped(client, k, most):
+    assert 1 <= len(client.get("/api/search", params={"q": "cozy", "system": "S1", "k": k}).json()["results"]) <= most
 
 
 def test_examples_are_test_searches(client):
