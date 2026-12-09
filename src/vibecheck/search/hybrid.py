@@ -95,5 +95,5 @@ def search(index: SearchIndex, query: str, system: str, k: int = TOP_K) -> list[
     lists = [RETRIEVERS[name](index, text, k=RETRIEVE_K, mask=mask) for name in config.retrievers]
     ranked = place_scores(index, rrf_merge(lists))
     if config.rerank:
-        ranked = rerank(index, text, ranked)
+        ranked = rerank(index, query, ranked)  # the cross-encoder reads the search as typed
     return [Result(gmap_id, score, evidence, slang) for gmap_id, score, evidence in ranked[:k]]
