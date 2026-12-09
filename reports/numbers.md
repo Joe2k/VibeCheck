@@ -86,16 +86,16 @@ Which dictionary knows our 12 query words?
 Throwaway keyword scorer, 8 tags, plain vs. slang query with the same meaning.
 Labels = places Google tags that way. Mean P@10: **plain 0.48, slang 0.32**, chance 0.15.
 
-| tag                        |   relevant places |   chance | plain query                                 |   P@10 plain | slang query                        |   P@10 slang |
-|:---------------------------|------------------:|---------:|:--------------------------------------------|-------------:|:-----------------------------------|-------------:|
-| Cozy                       |               371 |     0.32 | cozy cafe with comfortable seating          |          0.8 | comfy lowkey cafe to chill         |          0.5 |
-| Romantic                   |               246 |     0.07 | romantic restaurant for a date night        |          0.9 | restaurant to impress bae          |          0.2 |
-| Upscale                    |               200 |     0.05 | upscale fancy elegant restaurant            |          0.3 | boujee restaurant to flex          |          0.3 |
-| Historic                   |                82 |     0.01 | historic old place with a long history      |          0.2 | og old school spot                 |          0.3 |
-| Trending                   |                36 |     0.01 | trendy popular new bar                      |          0   | poppin bar everyone is hyped about |          0   |
-| Good for working on laptop |               299 |     0.26 | quiet cafe to work on my laptop with wifi   |          0.5 | cafe to grind on homework          |          0.5 |
-| College students           |               711 |     0.13 | cheap place popular with college students   |          0.4 | spot for broke college kids        |          0.1 |
-| Groups                     |              1417 |     0.39 | restaurant good for large groups of friends |          0.7 | restaurant for the whole squad     |          0.7 |
+| tag                        |   relevant places |   chance | plain query                                 |   P@10 plain | slang query                          |   P@10 slang |
+|:---------------------------|------------------:|---------:|:--------------------------------------------|-------------:|:-------------------------------------|-------------:|
+| Cozy                       |               371 |     0.32 | cozy cafe with comfortable seating          |          0.8 | comfy lowkey cafe to chill           |          0.5 |
+| Romantic                   |               246 |     0.07 | romantic restaurant for a date night        |          0.9 | restaurant to impress bae            |          0.2 |
+| Upscale                    |               200 |     0.05 | upscale fancy elegant restaurant            |          0.3 | boujee restaurant to flex            |          0.3 |
+| Historic                   |                82 |     0.01 | historic old place with a long history      |          0.2 | og old school spot                   |          0.3 |
+| Trending                   |                36 |     0.01 | trendy popular new spot                     |          0   | poppin spot everyone is hyped about  |          0   |
+| Good for working on laptop |               299 |     0.26 | quiet cafe to work on my laptop with wifi   |          0.5 | cafe to grind on homework            |          0.5 |
+| College students           |               711 |     0.13 | place popular with college students         |          0.4 | spot where all the college kids hang |          0.1 |
+| Groups                     |              1417 |     0.39 | restaurant good for large groups of friends |          0.7 | restaurant for the whole squad       |          0.7 |
 <!-- /tag_queries -->
 
 <!-- features -->

@@ -33,7 +33,7 @@ TAG_QUERIES = [
      "plain_gloss": "a quiet cafe with wifi where I can study or work on a laptop",
      "slang_gloss": "a quiet cafe with wifi where I can study or work on a laptop"},
     {"misc_key": "Crowd", "tag": "College students", "group": None,
-     "plain": "place popular with college students", "slang": "spot for broke college kids",
+     "plain": "place popular with college students", "slang": "spot where all the college kids hang",
      "plain_gloss": "a place popular with college students", "slang_gloss": "a place popular with college students"},
     {"misc_key": "Crowd", "tag": "Groups", "group": "restaurant",
      "plain": "restaurant good for large groups of friends", "slang": "restaurant for the whole squad",
