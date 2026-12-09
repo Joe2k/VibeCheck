@@ -175,6 +175,8 @@ def create_app(index: SearchIndex | None = None, cache_dir: Path | None = None) 
                 app.state.index = fake_index()
             else:
                 app.state.index = load_index()
+                for system in LIVE_SYSTEMS:  # load every model now so the first visitor doesn't wait
+                    search(app.state.index, EXAMPLES[0], system)
         yield
 
     app = FastAPI(title="VibeCheck", lifespan=lifespan)
