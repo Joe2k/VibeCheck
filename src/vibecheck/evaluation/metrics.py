@@ -1,6 +1,7 @@
 """Run the systems, pool the places, score them (P@5, MRR, nDCG@10), and check the scores hold up."""
 
 import warnings
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +9,7 @@ import pandas as pd
 from sklearn.metrics import cohen_kappa_score
 
 from vibecheck.config import BOOTSTRAP_N, RELEVANT_GRADE, SPLIT_SEED
+from vibecheck.search.hybrid import search
 from vibecheck.search.index import SearchIndex
 
 RUN_COLUMNS = ["query_id", "system", "rank", "gmap_id", "score"]
@@ -19,13 +21,19 @@ LABEL_COLUMNS = ["query_id", "gmap_id", "labeler", "grade"]
 
 
 def run_systems(index: SearchIndex, test_set: pd.DataFrame, systems: list[str]) -> pd.DataFrame:
-    """One row per (query, system, result); rank starts at 1. Stub until Task 8."""
-    return pd.DataFrame(columns=RUN_COLUMNS)
+    """One row per (query, system, result); rank starts at 1. Searches the query text, not the gloss."""
+    rows = [
+        (query_id, system, rank, result.gmap_id, result.score)
+        for query_id, text in zip(test_set["query_id"], test_set["text"], strict=True)
+        for system in systems
+        for rank, result in enumerate(search(index, text, system), start=1)
+    ]
+    return pd.DataFrame(rows, columns=RUN_COLUMNS)
 
 
 def pool_pairs(runs: pd.DataFrame) -> pd.DataFrame:
-    """Unique (query_id, gmap_id) pairs across all systems. Stub until Task 8."""
-    return pd.DataFrame(columns=["query_id", "gmap_id"])
+    """Unique (query_id, gmap_id) pairs across all systems."""
+    return runs[["query_id", "gmap_id"]].drop_duplicates().reset_index(drop=True)
 
 
 # --- Scores (Task 9) ---
@@ -51,10 +59,18 @@ def _query_scores(ranked: list[float], ideal: float, mrr_k: int) -> tuple[float,
     return p_at_5, mrr, ndcg
 
 
-def score(runs: pd.DataFrame, grades: pd.DataFrame, mrr_k: int = 10) -> pd.DataFrame:
+def score(
+    runs: pd.DataFrame,
+    grades: pd.DataFrame,
+    mrr_k: int = 10,
+    query_ids: Iterable[str] | None = None,
+    systems: Iterable[str] | None = None,
+) -> pd.DataFrame:
     """P@5, MRR and nDCG@10 per query and system. Ungraded places count as grade 0.
 
-    Every system is scored on every query in `runs`; a system with no results for a query scores 0 there.
+    Every system is scored on every query; a system with no results for a query scores 0 there. Pass `query_ids`
+    and `systems` (the test set's ids, the systems you ran): by default they come from `runs`, where a query no
+    system found anything for, or a system that found nothing, has no rows and would be left out.
     nDCG's ideal is all graded places for the query (pooled over systems), sorted, so it's the same for every system.
     """
     if grades.duplicated(["query_id", "gmap_id"]).any():
@@ -71,8 +87,10 @@ def score(runs: pd.DataFrame, grades: pd.DataFrame, mrr_k: int = 10) -> pd.DataF
     ideal = {q: _dcg(np.sort(g.fillna(0).to_numpy())[::-1][:10]) for q, g in grades.groupby("query_id")["grade"]}
     lists = {key: group.sort_values("rank") for key, group in runs.groupby(["query_id", "system"])}
     rows = []
-    for query_id in runs["query_id"].unique():
-        for system in runs["system"].unique():
+    query_ids = runs["query_id"].unique() if query_ids is None else pd.unique(pd.Series(list(query_ids)))
+    systems = runs["system"].unique() if systems is None else pd.unique(pd.Series(list(systems)))
+    for query_id in query_ids:
+        for system in systems:
             ranked = lists.get((query_id, system), runs.iloc[:0])
             gains = [0.0] * (int(ranked["rank"].max()) if len(ranked) else 0)
             for rank, gmap_id in zip(ranked["rank"], ranked["gmap_id"], strict=True):

@@ -20,7 +20,7 @@ def test_every_contract_exists_with_its_signature():
     assert list(inspect.signature(expand.expand).parameters) == ["lexicon", "encoder", "query", "common"]
     assert list(inspect.signature(judge.judge).parameters)[:3] == ["index", "pairs", "test_set"]
     assert params(rewrite.rewrite) == ["query", "complete_fn"]
-    assert params(metrics.score) == ["runs", "grades", "mrr_k"]
+    assert params(metrics.score) == ["runs", "grades", "mrr_k", "query_ids", "systems"]
 
 
 def test_the_other_track_signatures():
