@@ -38,14 +38,15 @@ from vibecheck.search.index import SearchIndex, load_index, place_card
 from vibecheck.search.systems import SYSTEMS
 from vibecheck.slang.expand import expanded_text
 
-# Test searches where VibeCheck (S4 and S6) scored best (nDCG@10 0.93 to 1.00), mostly slang; 2 are ours.
+# Searches where the slang step picks the right meaning and both S4 and S6 return good places (checked by hand).
+# The first 4 are test searches (S4 / S6 nDCG@10 0.91 to 1.00); "bougie cocktail lounge" is one of ours.
 EXAMPLES = (
     "vibey places to eat",
-    "lowkey hangouts",
-    "good food no cap",
     "dumplings that go crazy",
-    "spot where the staff is mad friendly",
-    "dog friendly cafes",
+    "brunch spots that slap",
+    "late night munchies",
+    "goated tacos",
+    "bougie cocktail lounge",
 )
 LIVE_SYSTEMS = tuple(s for s in SYSTEMS if s != "S5")  # S5 calls a paid LLM on every search
 SYSTEM_NAMES = {
