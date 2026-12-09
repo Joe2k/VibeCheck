@@ -37,7 +37,7 @@ def test_the_other_track_signatures():
     assert params(hybrid.place_scores) == ["index", "scores", "n"]
     assert params(index.place_card) == ["index", "result"]
     assert params(expand.spot_slang) == ["lexicon", "query", "common"]
-    assert params(dictionaries.build_slang_senses) == ["wiki", "ud", "common", "per_term"]
+    assert params(dictionaries.build_slang_senses) == ["wiki", "ud", "common", "per_term", "everyday"]
     assert params(llm.complete) == ["model", "prompt", "transport", "cache_dir"]
     assert params(test_set.build_test_set) == ["hand", "drafts", "tags", "seed"]
     assert params(metrics.paired_bootstrap) == ["scores", "a", "b", "metric", "n", "seed"]

@@ -28,6 +28,7 @@ from vibecheck.config import (
     UD_DEFS_PER_TERM,
     UD_MIN_UPVOTE_RATIO,
     UD_MIN_UPVOTES,
+    WIKTIONARY_SENSES_PATH,
     WIKTIONARY_SLANG_PATH,
 )
 from vibecheck.schema import SlangLexicon
@@ -96,10 +97,31 @@ def _one_word(terms: pd.Series) -> pd.Series:
     return joined.where(~joined.str.contains(" "), "")
 
 
+def _everyday_senses(everyday: pd.DataFrame, common: set[str]) -> pd.DataFrame:
+    """Common words and two-word phrases that have a slang sense, with their plain senses as source "literal".
+
+    expand() picks between them from the search's context, so "lit bars" gets "Exciting; fun." but "dimly lit"
+    keeps "Illuminated.". Interjection senses ("Cool!") never describe a place and are left out.
+    """
+    n_words = everyday["term"].str.count(" ") + 1
+    e = everyday[(everyday["term"].isin(common) & (n_words == 1)) | (n_words == 2)]
+    e = e[(e["pos"] != "intj") & e["gloss"].map(_clean)]
+    e = e[e.groupby("term")["slang"].transform("any")]
+    source = e["slang"].map({True: "wiktionary", False: "literal"})
+    return pd.DataFrame({"term": e["term"], "sense": e["gloss"], "source": source})
+
+
 def build_slang_senses(
-    wiki: pd.DataFrame, ud: pd.DataFrame, common: set[str], per_term: int = UD_DEFS_PER_TERM
+    wiki: pd.DataFrame,
+    ud: pd.DataFrame,
+    common: set[str],
+    per_term: int = UD_DEFS_PER_TERM,
+    everyday: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """All Wiktionary senses + the top `per_term` UD definitions per term, minus common words."""
+    """Wiktionary senses, else the top `per_term` UD definitions, per term; common words only via `everyday`.
+
+    UD only fills terms Wiktionary lacks: its top "bae" is "Bacon And Eggs". `everyday` is wiktionary_senses.parquet.
+    """
     w = pd.DataFrame({"term": _one_word(wiki["term"]), "sense": wiki["gloss"], "source": "wiktionary", "votes": 0.0})
     u = pd.DataFrame(
         {
@@ -109,21 +131,24 @@ def build_slang_senses(
             "votes": pd.to_numeric(ud["up_votes"]),
         }
     )
-    u = u[u["term"] != ""].sort_values("votes", ascending=False, kind="stable").groupby("term").head(per_term)
+    u = u[(u["term"] != "") & ~u["term"].isin(set(w["term"]))]
+    u = u.sort_values("votes", ascending=False, kind="stable").groupby("term").head(per_term)
     out = pd.concat([w, u], ignore_index=True)
     out = out.dropna(subset=["sense"])
     out = out[out["sense"].map(_clean)]
     out = out[(out["term"] != "") & ~out["term"].isin(common) & (out["sense"].str.strip() != "")]
+    if everyday is not None:
+        out = pd.concat([out, _everyday_senses(everyday, common)], ignore_index=True)
     out = out.drop_duplicates(["term", "sense"])
     return out.sort_values("term", kind="stable")[["term", "sense", "source"]].reset_index(drop=True)
 
 
 def build_lexicon_files() -> None:
-    """Write slang_senses.parquet and common_words.txt from the sentences and both dictionaries."""
+    """Write slang_senses.parquet and common_words.txt from the sentences and both dictionaries (~3 min)."""
     wiki, ud = pd.read_parquet(WIKTIONARY_SLANG_PATH), load_ud_definitions()
     common = common_words(pd.read_parquet(SENTENCES_PATH, columns=["text"]))
     common |= everyday_words(set(_one_word(wiki["term"])) | set(_one_word(ud["word"])))
-    senses = build_slang_senses(wiki, ud, common)
+    senses = build_slang_senses(wiki, ud, common, everyday=pd.read_parquet(WIKTIONARY_SENSES_PATH))
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     senses.to_parquet(SLANG_SENSES_PATH, index=False)
     COMMON_WORDS_PATH.write_text("\n".join(sorted(common)) + "\n", encoding="utf-8")

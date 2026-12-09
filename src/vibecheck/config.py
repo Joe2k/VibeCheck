@@ -80,7 +80,9 @@ SENTENCES_PATH = PROCESSED_DIR / "sentences.parquet"  # sentence_id, gmap_id, te
 BM25_PATH = PROCESSED_DIR / "bm25_index.pkl"
 EMBEDDINGS_PATH = PROCESSED_DIR / "embeddings.npy"  # float16, row i = sentence_id i
 SENTIMENT_PATH = PROCESSED_DIR / "sentence_sentiment.parquet"  # sentence_id, label
-SLANG_SENSES_PATH = PROCESSED_DIR / "slang_senses.parquet"  # term, sense, source
+SLANG_SENSES_PATH = (
+    PROCESSED_DIR / "slang_senses.parquet"
+)  # term, sense, source (wiktionary, urban_dictionary, literal)
 COMMON_WORDS_PATH = PROCESSED_DIR / "common_words.txt"  # one word per line
 VIBE_TAGS_PATH = PROCESSED_DIR / "vibe_tags.parquet"  # gmap_id, phrases
 
@@ -159,6 +161,9 @@ SENSE_BLOCK_WORDS = {
     "anal", "ass", "bitch", "cock", "cum", "dick", "erection", "fuck", "fucked", "fucking", "genitals", "horny",
     "intercourse", "masturbate", "masturbation", "orgasm", "penis", "porn", "pussy", "rape", "raping", "sex",
     "sexual", "sexually", "shit", "slut", "tits", "boobs", "vagina", "whore",
+    # Drug and weapon senses ("dope" = marijuana, "cap" = to shoot) never mean a place.
+    "cannabis", "cocaine", "drug", "drugs", "firearm", "gun", "handgun", "heroin", "marijuana", "narcotic",
+    "narcotics", "opiate", "shoot", "weed",
 }  # fmt: skip
 
 # --- Evaluation ---
