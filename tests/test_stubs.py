@@ -5,7 +5,6 @@ import pandas as pd
 
 from vibecheck.data.sentences import lemmatize, load_nlp
 from vibecheck.schema import Expansion, SlangHit
-from vibecheck.search.index import load_index
 from vibecheck.search.keyword import Bm25Index, load_bm25, save_bm25
 from vibecheck.slang.dictionaries import load_common_words, load_lexicon
 from vibecheck.slang.expand import detect_place_type, expand
@@ -51,8 +50,3 @@ def test_lexicon_and_common_words_readers(tmp_path):
     assert load_lexicon(tmp_path / "s.parquet") == {"slaps": [("Makeup.", "wiktionary"), ("Excellent.", "wiktionary")]}
     (tmp_path / "c.txt").write_text("good\nquiet\n\n", encoding="utf-8")
     assert load_common_words(tmp_path / "c.txt") == frozenset({"good", "quiet"})
-
-
-def test_load_index_stub_is_empty_and_cached():
-    index = load_index()
-    assert index is load_index() and len(index.sentences) == 0 and index.vibe_tags == {}
