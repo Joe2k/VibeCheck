@@ -42,5 +42,5 @@ def test_test_set_and_grades(test_set, grades):
 
 
 def test_tests_cannot_reach_the_network():
-    with pytest.raises(llm.LLMError):
+    with pytest.raises(llm.LLMError, match="tests don't call the network"):
         llm.complete("any/model", "hello")
