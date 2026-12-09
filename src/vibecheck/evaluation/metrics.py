@@ -1,5 +1,6 @@
 """Run the systems, pool the places, score them (P@5, MRR, nDCG@10), and check the scores hold up."""
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -66,6 +67,10 @@ def score(runs: pd.DataFrame, grades: pd.DataFrame, mrr_k: int = 10) -> pd.DataF
     if grades.duplicated(["query_id", "gmap_id"]).any():
         raise ValueError("a (query_id, gmap_id) pair is graded twice")
     _check_grades(grades["grade"])
+    if failed := int(grades["grade"].isna().sum()):
+        warnings.warn(
+            f"{failed} grade{' is' if failed == 1 else 's are'} NaN (grading failed) and count as 0", stacklevel=2
+        )
     lists_ok = not runs.duplicated(["query_id", "system", "rank"]).any() and (runs["rank"] >= 1).all()
     if not lists_ok or (runs["rank"] % 1 != 0).any() or runs.duplicated(["query_id", "system", "gmap_id"]).any():
         raise ValueError("each (query_id, system) list needs distinct places with distinct whole ranks from 1")
@@ -84,7 +89,10 @@ def score(runs: pd.DataFrame, grades: pd.DataFrame, mrr_k: int = 10) -> pd.DataF
 
 
 def majority_label(labels: pd.DataFrame) -> pd.DataFrame:
-    """The most common of the 3 human grades per pair (the median on a 3-way tie)."""
+    """The most common of the 3 human grades per pair (the median on a 3-way tie).
+
+    With 2 grades left that disagree (one cell blank), the lower one wins, so one vote can't make a place relevant.
+    """
 
     def vote(grades: pd.Series) -> int:
         counts = grades.value_counts()
@@ -117,7 +125,15 @@ def paired_bootstrap(
 
 
 def weighted_kappa(a: pd.Series, b: pd.Series) -> float:
-    """Quadratic-weighted Cohen's kappa between two graders, pairing grades by index and skipping missing ones."""
+    """Quadratic-weighted Cohen's kappa between two graders, skipping missing grades.
+
+    Both Series must be indexed by (query_id, gmap_id), so grades pair up by place, never by row order.
+    """
+    for s in (a, b):
+        if list(s.index.names) != ["query_id", "gmap_id"]:
+            raise ValueError("index each grader's grades by (query_id, gmap_id), e.g. df.set_index([...])['grade']")
+        if s.index.duplicated().any():
+            raise ValueError("a (query_id, gmap_id) pair is graded twice by one grader")
     pair = pd.concat([a, b], axis=1, join="inner").dropna()
     _check_grades(pair.iloc[:, 0])
     _check_grades(pair.iloc[:, 1])
