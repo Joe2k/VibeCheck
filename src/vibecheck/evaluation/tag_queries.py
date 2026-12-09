@@ -10,6 +10,9 @@ from collections import Counter
 import pandas as pd
 from spacy.lang.en.stop_words import STOP_WORDS
 
+from vibecheck.search.hybrid import search
+from vibecheck.search.index import SearchIndex
+
 # Add more queries here. group limits results to one place type (None = all).
 TAG_QUERIES = [
     {"misc_key": "Atmosphere", "tag": "Cozy", "group": "cafe",
@@ -92,6 +95,25 @@ def run_queries(places: pd.DataFrame, reviews: pd.DataFrame, queries: list[dict]
                 f"P@{k} slang": precision_at_k(keyword_rank(q["slang"], pool, k), relevant, k),
             }
         )
+    return pd.DataFrame(rows)
+
+
+def search_tag_queries(index: SearchIndex, system: str = "S1", queries: list[dict] = TAG_QUERIES, k: int = 10):
+    """Like run_queries, but scoring a real search system on the index (places need a `misc` column)."""
+    places = index.places.reset_index()
+    rows = []
+    for q in queries:
+        relevant = relevant_places(places, q["misc_key"], q["tag"], q["group"])
+        pool = places if not q["group"] else places[places["group"] == q["group"]]
+        row = {
+            "tag": q["tag"],
+            "relevant places": len(relevant),
+            "chance": len(relevant & set(pool["gmap_id"])) / len(pool),
+        }
+        for kind in ("plain", "slang"):
+            ranked = [r.gmap_id for r in search(index, q[kind], system, k=k)]
+            row[f"P@{k} {kind}"] = precision_at_k(ranked, relevant, k)
+        rows.append(row)
     return pd.DataFrame(rows)
 
 
