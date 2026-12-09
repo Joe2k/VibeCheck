@@ -45,9 +45,9 @@ stats = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePr
 features = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/04_features.ipynb", deps = ["data"], help = "Notebook 04: feature prototype on 3 places" }
 test = { cmd = "pytest -q", help = "Unit tests" }
 lint = { sequence = ["ruff check src tests notebooks", "ruff format --check src tests"], default_item_type = "cmd", help = "Ruff lint + format check" }
-_places_reviews = "python -m vibecheck.filter_sf"
-_urban_dictionary = "python -m vibecheck.lexicon"
-_wiktionary = "python -m vibecheck.wiktionary"
+_places_reviews = "python -m vibecheck.data.google_local"
+_urban_dictionary = "python -m vibecheck.slang.dictionaries"
+_wiktionary = "python -m vibecheck.data.wiktionary"
 
 [tool.ruff]
 line-length = 120
@@ -58,6 +58,7 @@ select = ["E", "F", "I", "B", "SIM", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--import-mode=importlib"  # tests mirror src/, so file names repeat across folders
 
 [tool.ruff.lint.per-file-ignores]
 "notebooks/*" = ["E501"]  # markdown-building f-strings in notebooks are prose
