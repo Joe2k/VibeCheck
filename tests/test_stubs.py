@@ -5,7 +5,7 @@ import pandas as pd
 
 from vibecheck.data.sentences import lemmatize, load_nlp
 from vibecheck.schema import Expansion, SlangHit
-from vibecheck.search.keyword import Bm25Index, keyword_search, load_bm25, save_bm25
+from vibecheck.search.keyword import Bm25Index, load_bm25, save_bm25
 from vibecheck.slang.dictionaries import load_common_words, load_lexicon
 from vibecheck.slang.expand import detect_place_type, expand
 

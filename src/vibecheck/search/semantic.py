@@ -23,6 +23,11 @@ def semantic_search(
         chunk = emb.index_select(0, rows[start : start + SEMANTIC_CHUNK]).float()
         scores[start : start + len(chunk)] = (chunk @ query).numpy()
     top = min(k, len(ids))
-    best = np.argpartition(-scores, top - 1)[:top] if top < len(ids) else np.arange(len(ids))
-    best = best[np.lexsort((ids[best], -scores[best]))]
+    if top < len(ids):
+        # Keep every row tied with the top-th score, so the lexsort below (not argpartition) decides who gets cut.
+        cutoff = -np.partition(-scores, top - 1)[top - 1]
+        best = np.flatnonzero(scores >= cutoff)
+    else:
+        best = np.arange(len(ids))
+    best = best[np.lexsort((ids[best], -scores[best]))][:top]
     return [(int(ids[i]), float(scores[i])) for i in best]
