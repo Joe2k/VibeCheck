@@ -86,3 +86,27 @@ def test_build_cli_names_missing_input(tmp_path, hand, drafts):
     h.unlink()
     with pytest.raises(FileNotFoundError, match="hand.jsonl"):
         ts_module.build_frozen(h, d, out)
+
+
+@pytest.mark.parametrize("col", ["gloss", "text"])
+def test_rejects_missing_value(hand, drafts, tags, col):
+    bad = hand.copy()
+    bad[col] = bad[col].astype(object)
+    bad.loc[0, col] = None
+    with pytest.raises(ValueError, match=col):
+        build_test_set(bad, drafts, tags)
+
+
+def test_real_tag_queries_do_not_collide_with_fixtures(hand, drafts):
+    assert len(build_test_set(hand, drafts, tag_test_queries())) == 100
+
+
+def test_build_cli_keeps_numeric_looking_text_as_strings(tmp_path, hand, drafts, monkeypatch):
+    monkeypatch.setattr(
+        ts_module,
+        "tag_test_queries",
+        lambda: pd.DataFrame({"text": [f"tag search {i}" for i in range(16)], "gloss": "g", "kind": "plain"}),
+    )
+    h, d, out = _write_inputs(tmp_path, hand.assign(text=[str(2024 + i) for i in range(14)]), drafts)
+    assert ts_module.build_frozen(h, d, out) == 0
+    assert "2024" in pd.read_parquet(out)["text"].tolist()

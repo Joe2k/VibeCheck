@@ -35,8 +35,9 @@ def build_test_set(
     ts = pd.concat(parts, ignore_index=True)
     if len(ts) != 100:
         raise ValueError(f"need exactly 100 queries, got {len(ts)}")
-    if (ts["gloss"].astype(str).str.strip() == "").any():
-        raise ValueError("every query needs a gloss")
+    for col in ("text", "gloss"):
+        if (ts[col].fillna("").astype(str).str.strip() == "").any():
+            raise ValueError(f"every query needs a {col}")
     if not set(ts["kind"]) <= DRAFT_KINDS:
         raise ValueError(f"kind must be one of {sorted(DRAFT_KINDS)}")
     if ts["text"].str.strip().str.lower().duplicated().any():
@@ -57,7 +58,11 @@ def build_frozen(
     if out.exists() and not force:
         print(f"{out} is frozen; pass --force to overwrite")
         return 1
-    ts = build_test_set(pd.read_json(hand_path, lines=True), pd.read_json(drafts_path, lines=True), tag_test_queries())
+    ts = build_test_set(
+        pd.read_json(hand_path, lines=True, dtype=False, convert_dates=False),
+        pd.read_json(drafts_path, lines=True, dtype=False, convert_dates=False),
+        tag_test_queries(),
+    )
     part = out.with_name(out.name + ".part")
     ts.to_parquet(part, index=False)
     part.replace(out)
