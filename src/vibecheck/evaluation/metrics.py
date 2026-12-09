@@ -9,6 +9,8 @@ import pandas as pd
 from sklearn.metrics import cohen_kappa_score
 
 from vibecheck.config import BOOTSTRAP_N, RELEVANT_GRADE, SPLIT_SEED
+from vibecheck.evaluation.judge import grader_card
+from vibecheck.schema import GraderCard
 from vibecheck.search.hybrid import search
 from vibecheck.search.index import SearchIndex
 
@@ -156,13 +158,55 @@ def weighted_kappa(a: pd.Series, b: pd.Series) -> float:
 # --- Human labels (Task 10) ---
 
 
+def _card_text(card: GraderCard) -> str:
+    """The card as the grader sees it: name (category, price), then one line per sentence."""
+    head = f"{card.name} ({card.category}{', ' + card.price if card.price else ''})"
+    return "\n".join([head, *(f"- {sentence}" for sentence in card.sentences)])
+
+
 def labeling_sheet(
     index: SearchIndex, runs: pd.DataFrame, test_set: pd.DataFrame, n_queries: int = 20, k: int = 5
 ) -> pd.DataFrame:
-    """Shuffled pairs to hand-label, with no system names. Stub until Task 10."""
-    return pd.DataFrame(columns=["query_id", "gmap_id", "query", "gloss", "card_text"])
+    """Pairs to hand-label, with no system names and an empty `grade` column to fill in.
+
+    Labelers see the gloss and the card, exactly what the LLM judge sees, so both grade the same thing. Each
+    query's rows stay together, shuffled inside, which still hides the system. Humans grade only the top k
+    (default 5): the labels check the judge (kappa) and, if it fails, stand in for it on P@5 and MRR@5.
+
+    Pools every system's top k for n_queries queries drawn at random (seeded, so the same every time) from the
+    rows passed in, or all of them if there are fewer; the card is built from the gloss. Pass practice rows for
+    the trial sheet and test rows for the real one.
+    Labels flow: each labeler fills the grade column in their own copy and exports it as CSV; the exports are
+    concatenated with a `labeler` column, read with read_labels(path) and saved to config.HUMAN_LABELS_PATH.
+    """
+    n = min(n_queries, len(test_set))
+    queries = test_set.sort_values("query_id").sample(n=n, random_state=SPLIT_SEED).set_index("query_id")
+    pairs = pool_pairs(runs[runs["query_id"].isin(queries.index) & (runs["rank"] <= k)])
+    rows = [
+        (
+            query_id,
+            gmap_id,
+            queries.at[query_id, "gloss"],
+            _card_text(grader_card(index, gmap_id, queries.at[query_id, "gloss"])),
+        )
+        for query_id, gmap_id in zip(pairs["query_id"], pairs["gmap_id"], strict=True)
+    ]
+    sheet = pd.DataFrame(rows, columns=["query_id", "gmap_id", "gloss", "card_text"]).assign(grade=np.nan)
+    sheet = sheet.sample(frac=1, random_state=SPLIT_SEED)
+    return sheet.sort_values("query_id", kind="stable").reset_index(drop=True)
 
 
 def read_labels(path: Path) -> pd.DataFrame:
-    """Read the exported labeling sheet. Stub until Task 10."""
-    return pd.DataFrame(columns=LABEL_COLUMNS)
+    """Read the exported labeling sheet (long format). A blank grade stays NaN; grades must be whole numbers 0-3.
+
+    Every row needs a labeler, and a labeler can grade a pair only once (an export pasted twice would double-count).
+    """
+    ids = {"query_id": str, "gmap_id": str, "labeler": str}
+    labels = pd.read_csv(path, usecols=LABEL_COLUMNS, dtype=ids)[LABEL_COLUMNS]
+    if labels["labeler"].isna().any() or (labels["labeler"].str.strip() == "").any():
+        raise ValueError("every row needs a labeler")
+    if labels.duplicated(["query_id", "gmap_id", "labeler"]).any():
+        raise ValueError("a labeler graded the same (query_id, gmap_id) twice: was an export pasted in twice?")
+    labels["grade"] = pd.to_numeric(labels["grade"])  # raises ValueError on text
+    _check_grades(labels["grade"])
+    return labels
