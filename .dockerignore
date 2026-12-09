@@ -5,7 +5,7 @@
 !src/
 !web/
 !data/processed/sentences.parquet
-!data/processed/sf_places.parquet
+!data/processed/sf_places.parquet !data/processed/sf_reviews.parquet
 !data/processed/embeddings.npy
 !data/processed/sentence_sentiment.parquet
 !data/processed/bm25_index.pkl
