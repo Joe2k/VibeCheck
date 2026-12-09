@@ -185,6 +185,14 @@ def create_app(index: SearchIndex | None = None, cache_dir: Path | None = None) 
     app.state.index = index
     app.state.cache_dir = cache_dir or (Path(tempfile.gettempdir()) / "vibecheck-fake" if fake else WEB_CACHE_DIR)
     app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+    @app.middleware("http")
+    async def revalidate_page_files(request, call_next):  # so a redeploy shows without a hard reload
+        response = await call_next(request)
+        if not request.url.path.startswith("/api"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     app.include_router(router)
     app.mount("/static", StaticFiles(directory=WEB_DIR, check_dir=False), name="static")
     app.add_api_route("/", lambda: FileResponse(WEB_DIR / "index.html"), include_in_schema=False)

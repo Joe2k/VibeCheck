@@ -82,3 +82,9 @@ def test_plain_senses_are_not_shown_as_slang(tmp_path):
     ]
     summary = client.get("/api/explore/summary").json()
     assert summary["slang_senses"] == 1 and summary["slang_sources"] == {"wiktionary": 1}
+
+
+@pytest.mark.parametrize("path", ["/", "/static/app.js"])
+def test_page_files_are_rechecked_on_every_load(client, path):
+    response = client.get(path)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-cache"
