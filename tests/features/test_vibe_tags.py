@@ -58,3 +58,17 @@ def test_run_job_skips_then_force_rebuilds(tmp_path):
 def test_run_job_missing_input_names_file(tmp_path):
     with pytest.raises(FileNotFoundError, match="reviews.parquet.*Drive"):
         run_job(tmp_path / "reviews.parquet", tmp_path / "out.parquet", extract=lambda t: [])
+
+
+def test_blank_texts_dropped_cap_newest_and_empty_place_has_no_row(monkeypatch):
+    monkeypatch.setattr("vibecheck.features.vibe_tags.VIBE_MAX_REVIEWS", 2)
+    reviews = pd.DataFrame(
+        {
+            "gmap_id": ["a"] * 5 + ["b"],
+            "time": [1, 5, 3, 4, 2, 9],
+            "text": ["t1", "t5", None, "t4", "t2", "  "],
+        }
+    )
+    seen = []
+    tags = build_vibe_tags(reviews, extract=lambda texts: seen.append(texts) or ["p"])
+    assert seen == [["t5", "t4"]] and tags["gmap_id"].tolist() == ["a"]

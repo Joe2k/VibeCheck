@@ -12,6 +12,7 @@ from vibecheck.config import (
     REVIEWS_PATH,
     SPACY_MODEL,
     VIBE_DIVERSITY,
+    VIBE_MAX_REVIEWS,
     VIBE_PHRASES_N,
     VIBE_SEED,
     VIBE_TAGS_PATH,
@@ -56,9 +57,20 @@ def vibe_phrases(texts: pd.Series, kw_model, nlp, n: int = VIBE_PHRASES_N) -> li
 
 
 def build_vibe_tags(reviews: pd.DataFrame, extract: Callable[[list[str]], list[str]]) -> pd.DataFrame:
-    """One row per place (sorted by gmap_id): gmap_id and up to VIBE_PHRASES_N vibe phrases."""
-    groups = sorted(reviews.groupby("gmap_id")["text"], key=lambda g: g[0])
-    rows = [(gid, list(extract(texts.tolist()))[:VIBE_PHRASES_N]) for gid, texts in tqdm(groups, desc="vibe tags")]
+    """One row per place (sorted by gmap_id): gmap_id and up to VIBE_PHRASES_N vibe phrases.
+
+    Blank/NaN texts are dropped, then only the newest VIBE_MAX_REVIEWS go to `extract` (file order if no
+    `time` column). A place with no usable text gets no row.
+    """
+    usable = reviews["text"].map(lambda t: isinstance(t, str) and t.strip() != "").astype(bool)
+    reviews = reviews[usable]
+    if "time" in reviews:
+        reviews = reviews.sort_values("time", ascending=False, kind="stable")
+    groups = reviews.groupby("gmap_id")["text"]
+    rows = [
+        (gid, list(extract(texts.head(VIBE_MAX_REVIEWS).tolist()))[:VIBE_PHRASES_N])
+        for gid, texts in tqdm(groups, total=groups.ngroups, desc="vibe tags")
+    ]
     return pd.DataFrame(rows, columns=["gmap_id", "phrases"])
 
 
@@ -75,8 +87,11 @@ def run_job(in_path: Path, out_path: Path, force: bool = False, extract=None) ->
 
         kw_model = KeyBERT(model=SentenceTransformer(MODELS["encoder"]))
         nlp = spacy.load(SPACY_MODEL, exclude=["ner"])
-        extract = lambda texts: vibe_phrases(pd.Series(texts), kw_model, nlp)  # noqa: E731
-    tags = build_vibe_tags(pd.read_parquet(in_path, columns=["gmap_id", "text"]), extract)
+
+        def extract(texts):
+            return vibe_phrases(pd.Series(texts), kw_model, nlp)
+
+    tags = build_vibe_tags(pd.read_parquet(in_path), extract)
     part = out_path.with_name(out_path.name + ".part")
     tags.to_parquet(part)
     part.replace(out_path)
