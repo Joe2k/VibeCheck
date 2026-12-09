@@ -202,7 +202,10 @@ def mean_scores(
 
 
 def kappa_table(labels: pd.DataFrame, grades: pd.DataFrame) -> pd.DataFrame:
-    """Weighted kappa (and pairs compared) for each pair of human labelers, then majority_label vs the grader."""
+    """Weighted kappa (and pairs compared) for each pair of human labelers, then majority_label vs the grader.
+
+    Two raters with no graded pairs in common get NaN kappa (and 0 pairs).
+    """
     keys = ["query_id", "gmap_id"]
     wide = labels.pivot_table(index=keys, columns="labeler", values="grade", aggfunc="first")
     comparisons = {f"{a} vs {b}": (wide[a], wide[b]) for a, b in combinations(sorted(wide.columns), 2)}
@@ -210,7 +213,9 @@ def kappa_table(labels: pd.DataFrame, grades: pd.DataFrame) -> pd.DataFrame:
         majority_label(labels).set_index(keys)["grade"],
         grades.set_index(keys)["grade"],
     )
-    rows = {name: (weighted_kappa(a, b), len(_paired(a, b))) for name, (a, b) in comparisons.items()}
+    rows = {
+        name: (weighted_kappa(a, b) if (n := len(_paired(a, b))) else np.nan, n) for name, (a, b) in comparisons.items()
+    }
     return pd.DataFrame.from_dict(rows, orient="index", columns=["kappa", "pairs"])
 
 

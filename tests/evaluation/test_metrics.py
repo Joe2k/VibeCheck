@@ -311,6 +311,17 @@ def test_kappa_table_has_every_labeler_pair_and_the_grader():
     assert table["pairs"].tolist() == [8, 8, 8, 7]
 
 
+def test_kappa_table_gives_nan_when_two_raters_share_no_pairs():
+    labels = pd.DataFrame(
+        [("q", "a", "J", 1), ("q", "b", "J", 2), ("q", "c", "S", 3)],
+        columns=["query_id", "gmap_id", "labeler", "grade"],
+    )
+    grades = pd.DataFrame({"query_id": "q", "gmap_id": ["z"], "grade": [2]})  # grader graded none of them
+    table = kappa_table(labels, grades)
+    assert table["pairs"].tolist() == [0, 0]
+    assert table["kappa"].isna().all()
+
+
 def test_error_table_shows_the_worst_practice_queries(index, test_set, grades):
     runs = runs_of(
         [
