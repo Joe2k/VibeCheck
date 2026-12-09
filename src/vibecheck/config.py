@@ -99,6 +99,21 @@ MODELS = {
     "encoder": "sentence-transformers/all-mpnet-base-v2",
     "sentiment": "cardiffnlp/twitter-roberta-base-sentiment-latest",
 }
+# The issue's prompt + the last sentence: without it the model padded 6/13 searches with "cafes, restaurants, or bars".
+REWRITE_PROMPT = (
+    "Rewrite this search for cafes, restaurants or bars in plain English. Reply with the rewritten search only. "
+    "Keep it short, and don't add a place type the search doesn't name."
+)
+DRAFT_PROMPT = (
+    "Write {per_batch} different searches someone might type to find cafes, restaurants or bars in San Francisco "
+    "(batch {i} of {n_batches}). Mix the kinds: about 4 slang (written the way young people talk online), "
+    "3 plain (everyday English, no slang) and 3 mixed (slang and plain words together). Vary the vibe, food, "
+    "price and occasion, and keep each search short. Don't name the city, a neighborhood, a landmark or a time "
+    "(the search only covers San Francisco and can't filter by area or opening hours). For each, give a gloss: "
+    "what the person wants, in plain "
+    "English. Reply with JSON lines only, one per search: "
+    '{{"text": "...", "gloss": "...", "kind": "slang" | "plain" | "mixed"}}'
+)
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 LLM_TIMEOUT_S = 60
 SPACY_MODEL = "en_core_web_sm"
@@ -128,6 +143,15 @@ SENSE_ANCHOR = "a review of a restaurant, cafe or bar: the food, drinks, service
 FUZZY_MIN_LEN = 5  # query words this long may match slang within edit distance 1 ("boujie" -> "boujee")
 FILLER_WORDS = {"person", "people", "someone", "something", "use", "describe", "term", "slang"}  # lemmas
 COMMON_SHARE = 1e-4  # a word in more than this share of review sentences is not slang
+# A word at least this frequent in general English (wordfreq Zipf scale) is an everyday word, not slang:
+# homework 4.1, gym 4.4 vs goated 1.1, boujee 1.5, slaps 3.2, grind 3.9.
+EVERYDAY_ZIPF = 4.0
+# Dictionary senses containing these words are dropped (Wiktionary's "homework" = sexual intercourse, UD jokes).
+SENSE_BLOCK_WORDS = {
+    "anal", "ass", "bitch", "cock", "cum", "dick", "erection", "fuck", "fucked", "fucking", "genitals", "horny",
+    "intercourse", "masturbate", "masturbation", "orgasm", "penis", "porn", "pussy", "rape", "raping", "sex",
+    "sexual", "sexually", "shit", "slut", "tits", "boobs", "vagina", "whore",
+}  # fmt: skip
 
 # --- Evaluation ---
 
@@ -137,3 +161,12 @@ RELEVANT_GRADE = 2
 BOOTSTRAP_N = 10_000
 KAPPA_FLOOR = 0.4
 JUDGE_BATCH = 10
+GRADER_PROMPT = (
+    "Someone searched for a cafe, restaurant or bar in San Francisco.\n"
+    "Search: {text}\nWhat they want: {gloss}\n\n"
+    "Grade how well each place below fits what they want, using what its reviews say:\n"
+    "0 = not a fit, 1 = a weak fit, 2 = a good fit, 3 = a great fit.\n\n"
+    "{cards}\n\n"
+    "Reply with one line per place, in order: <number>: <grade>"
+)
+GRADER_RETRY = "Answer with digits only."

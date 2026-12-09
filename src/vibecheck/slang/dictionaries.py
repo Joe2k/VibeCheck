@@ -1,28 +1,38 @@
 """Slang dictionaries: Urban Dictionary download and lookups, and the slang lexicon search uses.
 
 uv run python -m vibecheck.slang.dictionaries            # download the Urban Dictionary dump (needs a Kaggle token)
-uv run python -m vibecheck.slang.dictionaries --build    # slang_senses.parquet + common_words.txt (Task 20)
+uv run python -m vibecheck.slang.dictionaries --build    # slang_senses.parquet + common_words.txt
 """
 
+import re
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
+from wordfreq import zipf_frequency
 
 from vibecheck.config import (
     COMMON_SHARE,
     COMMON_WORDS_PATH,
+    EVERYDAY_ZIPF,
+    PROCESSED_DIR,
     RAW_DIR,
+    SENSE_BLOCK_WORDS,
+    SENTENCES_PATH,
     SLANG_SENSES_PATH,
     UD_CSV_PATH,
     UD_DATASET,
     UD_DEFS_PER_TERM,
     UD_MIN_UPVOTE_RATIO,
     UD_MIN_UPVOTES,
+    WIKTIONARY_SLANG_PATH,
 )
 from vibecheck.schema import SlangLexicon
+
+WORD = re.compile(r"[a-z]+")
 
 
 def load_ud_definitions(path: Path = UD_CSV_PATH, chunksize: int = 200_000) -> pd.DataFrame:
@@ -58,16 +68,67 @@ def download_urban_dictionary() -> None:
     subprocess.run(["kaggle", "datasets", "download", UD_DATASET, "-p", str(RAW_DIR), "--unzip"], check=True)
 
 
+def words(text: str) -> list[str]:
+    """Lowercase [a-z]+ words with apostrophes dropped, so "bussin'" and "BUSSIN" both give "bussin"."""
+    return WORD.findall(text.lower().replace("'", "").replace("\u2019", ""))
+
+
 def common_words(sentences: pd.DataFrame, share: float = COMMON_SHARE) -> set[str]:
-    """Words in more than `share` of review sentences: never slang. Stub until Task 20."""
-    return set()
+    """Words in more than `share` of review sentences: never slang."""
+    counts = Counter(w for text in sentences["text"] for w in set(words(text)))
+    floor = share * len(sentences)
+    return {w for w, n in counts.items() if n > floor}
+
+
+def everyday_words(terms: Iterable[str], zipf: float = EVERYDAY_ZIPF) -> set[str]:
+    """Terms common in general English ("homework", "gym"): never slang, even if rare in reviews."""
+    return {t for t in terms if zipf_frequency(t, "en") >= zipf}
+
+
+def _clean(sense: str) -> bool:
+    """False for senses with sexual or profane words."""
+    return not set(words(sense)) & SENSE_BLOCK_WORDS
+
+
+def _one_word(terms: pd.Series) -> pd.Series:
+    """Normalized term, or "" if it isn't a single word `spot_slang` could match."""
+    joined = terms.astype(str).map(lambda t: " ".join(words(t)))
+    return joined.where(~joined.str.contains(" "), "")
 
 
 def build_slang_senses(
     wiki: pd.DataFrame, ud: pd.DataFrame, common: set[str], per_term: int = UD_DEFS_PER_TERM
 ) -> pd.DataFrame:
-    """All Wiktionary senses + the top `per_term` UD definitions per term. Stub until Task 20."""
-    return pd.DataFrame(columns=["term", "sense", "source"])
+    """All Wiktionary senses + the top `per_term` UD definitions per term, minus common words."""
+    w = pd.DataFrame({"term": _one_word(wiki["term"]), "sense": wiki["gloss"], "source": "wiktionary", "votes": 0.0})
+    u = pd.DataFrame(
+        {
+            "term": _one_word(ud["word"]),
+            "sense": ud["definition"].astype(str).str.replace(";;", " ").str.strip(),
+            "source": "urban_dictionary",
+            "votes": pd.to_numeric(ud["up_votes"]),
+        }
+    )
+    u = u[u["term"] != ""].sort_values("votes", ascending=False, kind="stable").groupby("term").head(per_term)
+    out = pd.concat([w, u], ignore_index=True)
+    out = out.dropna(subset=["sense"])
+    out = out[out["sense"].map(_clean)]
+    out = out[(out["term"] != "") & ~out["term"].isin(common) & (out["sense"].str.strip() != "")]
+    out = out.drop_duplicates(["term", "sense"])
+    return out.sort_values("term", kind="stable")[["term", "sense", "source"]].reset_index(drop=True)
+
+
+def build_lexicon_files() -> None:
+    """Write slang_senses.parquet and common_words.txt from the sentences and both dictionaries."""
+    wiki, ud = pd.read_parquet(WIKTIONARY_SLANG_PATH), load_ud_definitions()
+    common = common_words(pd.read_parquet(SENTENCES_PATH, columns=["text"]))
+    common |= everyday_words(set(_one_word(wiki["term"])) | set(_one_word(ud["word"])))
+    senses = build_slang_senses(wiki, ud, common)
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    senses.to_parquet(SLANG_SENSES_PATH, index=False)
+    COMMON_WORDS_PATH.write_text("\n".join(sorted(common)) + "\n", encoding="utf-8")
+    by_source = senses["source"].value_counts().to_dict()
+    print(f"{len(common):,} common words; {len(senses):,} senses for {senses['term'].nunique():,} terms {by_source}")
 
 
 def load_lexicon(path: Path = SLANG_SENSES_PATH) -> SlangLexicon:
@@ -85,6 +146,6 @@ def load_common_words(path: Path = COMMON_WORDS_PATH) -> frozenset[str]:
 
 if __name__ == "__main__":
     if "--build" in sys.argv:
-        print("build_slang_senses is a stub until Task 20")
+        build_lexicon_files()
     else:
         download_urban_dictionary()

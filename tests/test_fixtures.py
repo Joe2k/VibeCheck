@@ -32,7 +32,7 @@ def test_fake_index_is_aligned(index):
 def test_fake_index_lemmas_and_ids(index):
     assert index.sentences["sentence_id"].tolist() == list(range(16))
     assert index.sentences.loc[9, "lemmas"] == "taco delicious"
-    assert index.bm25 is None and index.vibe_tags == {}
+    assert len(index.bm25.lengths) == 16 and index.vibe_tags == {}
 
 
 def test_test_set_and_grades(test_set, grades):

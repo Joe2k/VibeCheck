@@ -1,12 +1,8 @@
 """The Task 1 stubs that are real code: other tasks' tests rely on them before those tasks merge."""
 
-import json
-
 import numpy as np
 import pandas as pd
-import pytest
 
-from vibecheck import llm
 from vibecheck.data.sentences import lemmatize, load_nlp
 from vibecheck.schema import Expansion, SlangHit
 from vibecheck.search.keyword import Bm25Index, keyword_search, load_bm25, save_bm25
@@ -32,14 +28,6 @@ def test_bm25_pickle_round_trip(tmp_path):
     assert back.lengths.tolist() == [3, 4]
 
 
-def test_keyword_search_counts_shared_lemmas_and_applies_the_mask(index):
-    assert keyword_search(index, "quiet study") == [(3, 2.0), (15, 1.0)]
-    not_study = ~index.sentences["gmap_id"].eq("p_study").to_numpy()
-    assert keyword_search(index, "quiet study", mask=not_study) == [(15, 1.0)]
-    assert keyword_search(index, "quiet study", k=1) == [(3, 2.0)]
-    assert keyword_search(index, "zzzz") == [] and keyword_search(index, "") == []
-
-
 def test_place_type_is_a_whole_word():
     assert [detect_place_type(q) for q in ["good coffee", "cocktail bar", "barber", ""]] == ["cafe", "bar", None, None]
 
@@ -52,34 +40,6 @@ def test_expand_appends_the_first_sense_and_skips_common_words(lexicon):
         "quiet cafe", "quiet cafe", (), "cafe"
     )
     assert expand(lexicon, None, "").hits == ()
-
-
-def test_llm_replies_are_cached_and_errors_are_not(tmp_path):
-    calls = []
-    assert llm.complete("m", "p", transport=lambda m, p: calls.append(p) or "hi", cache_dir=tmp_path) == "hi"
-    assert llm.complete("m", "p", transport=lambda m, p: "other", cache_dir=tmp_path) == "hi" and len(calls) == 1
-
-    def boom(model: str, prompt: str) -> str:
-        raise ConnectionError("down")
-
-    with pytest.raises(llm.LLMError):
-        llm.complete("m", "new prompt", transport=boom, cache_dir=tmp_path / "fresh")
-    assert not (tmp_path / "fresh").exists()
-
-
-@pytest.mark.parametrize("empty", [None, "", "  \n"])
-def test_llm_empty_replies_raise_and_are_not_cached(tmp_path, empty):
-    with pytest.raises(llm.LLMError):
-        llm.complete("m", "p", transport=lambda m, p: empty, cache_dir=tmp_path)
-    assert not list(tmp_path.iterdir())
-    assert llm.complete("m", "p", transport=lambda m, p: "hi", cache_dir=tmp_path) == "hi"
-
-
-def test_llm_ignores_an_empty_reply_already_in_the_cache(tmp_path):
-    llm.complete("m", "p", transport=lambda m, p: "hi", cache_dir=tmp_path)
-    (cached,) = tmp_path.iterdir()
-    cached.write_text(json.dumps({"model": "m", "prompt": "p", "reply": None}), encoding="utf-8")
-    assert llm.complete("m", "p", transport=lambda m, p: "fresh", cache_dir=tmp_path) == "fresh"
 
 
 def test_lexicon_and_common_words_readers(tmp_path):

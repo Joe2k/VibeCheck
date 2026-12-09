@@ -120,7 +120,7 @@ class FakeEncoder:
 
 
 def fake_index() -> SearchIndex:
-    """The fake world as a SearchIndex. bm25 stays None until Task 6 builds it here."""
+    """The fake world as a SearchIndex."""
     gmap_ids, texts, labels = zip(*SENTENCES, strict=True)
     sentences = pd.DataFrame(
         {
@@ -136,7 +136,7 @@ def fake_index() -> SearchIndex:
         sentences=sentences,
         places=PLACES.set_index("gmap_id"),
         embeddings=encoder.encode(list(texts)).astype(np.float16),
-        bm25=None,
+        bm25=build_bm25(sentences),
         encoder=encoder,
         lexicon={term: list(senses) for term, senses in LEXICON.items()},
         common_words=COMMON_WORDS,
