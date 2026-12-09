@@ -1,6 +1,7 @@
 # Fly.io config for the web app. Pick a unique app name, then: fly launch --copy-config --no-deploy && fly deploy
 app = "vibecheck-sf"
 primary_region = "sjc"
+swap_size_mb = 1024           # safety net for load spikes; swap is free
 
 [build]
 
@@ -12,12 +13,12 @@ primary_region = "sjc"
   min_machines_running = 0      # set to 1 during the class demo so nobody waits
 
   [[http_service.checks]]
-    grace_period = "180s"       # loading the index takes a while on a shared CPU
+    grace_period = "300s"       # loading the index takes a while on a shared CPU
     interval = "30s"
     timeout = "5s"
     method = "GET"
     path = "/api/healthz"
 
 [[vm]]
-  size = "shared-cpu-2x"
-  memory = "4gb"
+  size = "shared-cpu-2x"        # cheapest that fits: the app needs ~2.3 GB, and a shared CPU allows 2 GB per core
+  memory = "3gb"

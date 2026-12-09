@@ -74,19 +74,20 @@ VIBECHECK_FAKE=1 uv run poe web     # instant, on the 6-place test world, for UI
 
 S5 isn't live on the site: it calls a paid LLM on every search.
 
-**Deploy (Fly.io, about $2 to $3 for 3 days).** From the repo root, with `data/processed/` (including
+**Deploy (Fly.io: 2 shared CPUs, 3 GB; about $0.50 a day if always on, less since it stops when idle).** From the repo root, with `data/processed/` (including
 `web_cache/`, made the first time you open Explore locally) and `data/eval/` filled in. `data/` must be a
 real folder, not a symlink:
 
 ```bash
 fly launch --copy-config --no-deploy   # pick a unique app name if vibecheck-sf is taken
-fly deploy                             # uploads ~1 GB, builds remotely, about 10 min
+fly deploy --ha=false                  # one machine; uploads ~1 GB, builds remotely, about 10 min
 fly scale count 1 && fly machine update --yes $(fly machine list -q) --autostop=off   # demo day: no cold starts
 fly apps destroy <app>                 # when you're done, so billing stops
 ```
 
-**Custom domain.** The GitHub Student Pack gives a free `.me` for a year on Namecheap. Then
-`fly certs add yourname.me`, add the A and AAAA records it prints at Namecheap, and wait a few minutes.
+**Custom domain.** The GitHub Student Pack gives a free domain for a year from Name.com (.app, .dev, .live…),
+.TECH or Namecheap (.me). Then `fly certs add <domain>`, add the A and AAAA records it prints at the
+registrar, and wait a few minutes.
 
 ## Data
 
