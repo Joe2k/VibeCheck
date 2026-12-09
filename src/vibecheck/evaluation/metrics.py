@@ -140,11 +140,16 @@ def _card_text(card: GraderCard) -> str:
 def labeling_sheet(
     index: SearchIndex, runs: pd.DataFrame, test_set: pd.DataFrame, n_queries: int = 20, k: int = 5
 ) -> pd.DataFrame:
-    """Shuffled pairs to hand-label, with no system names.
+    """Shuffled pairs to hand-label, with no system names and an empty `grade` column to fill in.
 
-    Pools every system's top k for the first n_queries queries (by query_id); the card is built from the gloss.
+    Pools every system's top k for n_queries queries drawn at random (seeded, so the same every time) from the
+    rows passed in, or all of them if there are fewer; the card is built from the gloss. Pass practice rows for
+    the trial sheet and test rows for the real one.
+    Labels flow: each labeler fills the grade column in their own copy and exports it as CSV; the exports are
+    concatenated with a `labeler` column, read with read_labels(path) and saved to config.HUMAN_LABELS_PATH.
     """
-    queries = test_set.sort_values("query_id").head(n_queries).set_index("query_id")
+    n = min(n_queries, len(test_set))
+    queries = test_set.sort_values("query_id").sample(n=n, random_state=SPLIT_SEED).set_index("query_id")
     pairs = pool_pairs(runs[runs["query_id"].isin(queries.index) & (runs["rank"] <= k)])
     rows = [
         (
@@ -156,7 +161,7 @@ def labeling_sheet(
         )
         for query_id, gmap_id in zip(pairs["query_id"], pairs["gmap_id"], strict=True)
     ]
-    sheet = pd.DataFrame(rows, columns=["query_id", "gmap_id", "query", "gloss", "card_text"])
+    sheet = pd.DataFrame(rows, columns=["query_id", "gmap_id", "query", "gloss", "card_text"]).assign(grade=np.nan)
     return sheet.sample(frac=1, random_state=SPLIT_SEED).reset_index(drop=True)
 
 
