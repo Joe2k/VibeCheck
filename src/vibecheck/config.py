@@ -118,6 +118,9 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 LLM_TIMEOUT_S = 60
 SPACY_MODEL = "en_core_web_sm"
 EMBED_BATCH = 1024  # sentences per encode() call in the embeddings job; ~20% faster than 256 on CPU
+SENTIMENT_BATCH = 32  # sentences per classifier call in the sentiment job; ~1.3x faster than 64 on CPU
+SENTIMENT_MAX_TOKENS = 128  # longer sentences are truncated; review sentences rarely get close
+SENTIMENT_LABELS = ("positive", "neutral", "negative")
 
 # --- Search ---
 
