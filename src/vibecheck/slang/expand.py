@@ -6,7 +6,6 @@ from string import ascii_lowercase
 
 import numpy as np
 from spacy.lang.en.stop_words import STOP_WORDS
-from spacy.tokens import Doc
 from wordfreq import zipf_frequency
 
 from vibecheck.config import (
@@ -23,8 +22,9 @@ from vibecheck.schema import Encoder, Expansion, SlangHit, SlangLexicon
 
 WORD = re.compile(r"[a-z]+")
 CONTRACTION = re.compile(r"[a-z]+['\u2019][a-z]+")  # "he's", "I'd": spaCy lemmas "s", "d"
-VERB_SENSE = re.compile(r"to\s", re.IGNORECASE)  # "To begin cooking an order."
-PERSON_SENSE = re.compile(r"(?:an?\s+(?:\w+\s+)?(?:person|one)|someone|somebody|one)\b", re.IGNORECASE)
+UNIT = re.compile(r"[a-z]+(?:'+[a-z]+)*")  # one words() word as typed: "that's" -> "thats"
+VERB_SENSE = re.compile(r"to\s+(?!(?:a|an|the)\b)", re.IGNORECASE)  # "To eat.", not "To a great degree."
+PERSON_SENSE = re.compile(r"(?:an?\s+(?:\w+\s+)?person|someone|somebody|one\s+(?:who|that))\b", re.IGNORECASE)
 NEGATION = re.compile(r"\b(?:without|not|rather than|except)\b", re.IGNORECASE)
 
 
@@ -54,6 +54,7 @@ def _skip(word: str, lemma: str, contractions: set[str]) -> bool:
     """Stopwords, contractions ("he's", "isnt" -> "not"), single letters and place-type words are never slang."""
     return (
         len(word) == 1
+        or len(lemma) == 1  # "thats" -> "s"
         or word in contractions
         or word in STOP_WORDS
         or lemma in STOP_WORDS
@@ -118,15 +119,13 @@ def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> lis
     return list(dict.fromkeys(term for term, _ in _spans(lexicon, query, common)[1]))
 
 
-def _tags(tokens: list[str]) -> list[str]:
-    """spaCy's part of speech for each word, one tag per word."""
-    if not tokens:
-        return []
-    nlp = load_nlp()
-    doc = Doc(nlp.vocab, words=tokens)
-    for _, pipe in nlp.pipeline:
-        doc = pipe(doc)
-    return [t.pos_ for t in doc]
+def _tags(query: str) -> list[str]:
+    """spaCy's part of speech for each of the query's words(), tagged from the search as typed, so "that's fire"
+    reads as "that is fire" (fire: noun), not "thats fire" (fire: verb)."""
+    text = query.lower().replace("\u2019", "'")
+    doc = load_nlp()(text)
+    token_at = {i: t for t in doc for i in range(t.idx, t.idx + len(t))}
+    return [token_at[m.start()].pos_ for m in UNIT.finditer(text)]
 
 
 def _fits(sense: str, pos: str, before_noun: bool) -> bool:
@@ -168,17 +167,20 @@ def expand(
     encoder: Encoder,
     query: str,
     common: frozenset[str] = frozenset(),
-    contexts: Callable[[str], np.ndarray | None] | None = None,
+    contexts: Callable[[str, str], np.ndarray | None] | None = None,
 ) -> Expansion:
     """Append the plain words of each slang term's chosen sense to the query.
 
-    `contexts(term)` gives unit vectors of review sentences that use the term, closest to the query. A term whose
+    `contexts(term, rest)` gives unit vectors of review sentences that use the term, closest to `rest`: the
+    search without its slang words (the encoder doesn't know slang, so "lit" would pull in lighting). A term whose
     chosen sense is a plain one ("dimly lit") or adds no new word ("trendy" = "A trendy person.") isn't a hit. Only
     senses that fit the word's part of speech in the query compete (see _fits).
     """
     have = set(lemmatize([query])[0].split()) | set(words(query))
     tokens, spans = _spans(lexicon, query, common)
-    tags = _tags(tokens)
+    tags = _tags(query) if tokens else []
+    typed = {i for term, last in spans for i in range(last - term.count(" "), last + 1)}
+    rest = " ".join(t for i, t in enumerate(tokens) if i not in typed) or query
     hits, seen = [], set()
     for term, last in spans:
         if term in seen:
@@ -186,7 +188,7 @@ def expand(
         seen.add(term)
         before_noun = last + 1 < len(tags) and tags[last + 1] in ("NOUN", "PROPN")
         senses = [s for s in lexicon[term] if _fits(s[0], tags[last], before_noun)] or lexicon[term]
-        sense, source = choose_sense(encoder, query, senses, contexts(term) if contexts else None)
+        sense, source = choose_sense(encoder, query, senses, contexts(term, rest) if contexts else None)
         if source != "literal" and set(plain_words(sense)) - have:
             hits.append(SlangHit(term, sense, source))
     hits = tuple(hits)

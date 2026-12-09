@@ -5,7 +5,7 @@ import pytest
 
 from vibecheck.schema import Expansion, SlangHit
 from vibecheck.slang import expand as expand_module
-from vibecheck.slang.expand import choose_sense, expand, plain_words, spot_slang
+from vibecheck.slang.expand import _fits, choose_sense, expand, plain_words, spot_slang
 
 
 def test_slang_is_expanded_with_plain_words(lexicon, encoder):
@@ -93,11 +93,11 @@ EVERYDAY = {"lit": [("Exciting and lively.", "wiktionary"), ("Illuminated.", "li
 
 def test_everyday_word_gets_its_slang_sense_only_when_review_context_fits(encoder):
     lively = encoder.encode(["Lively crowd on Fridays."])
-    assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term: lively).hits == (
+    assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term, rest: lively).hits == (
         SlangHit("lit", "Exciting and lively.", "wiktionary"),
     )
     plain = encoder.encode(["Illuminated."])
-    assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term: plain).hits == ()
+    assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term, rest: plain).hits == ()
 
 
 def test_common_word_without_plain_senses_is_still_skipped(encoder):
@@ -166,3 +166,36 @@ def test_senses_must_fit_how_the_query_uses_the_word():
     assert expand(slap, None, "brunch spots that slap", frozenset({"slap"})).hits[0].meaning == "To be excellent."
     # If no sense fits, all of them stay in the running.
     assert expand({"grub": [("To dig.", "wiktionary")]}, None, "grub spots").hits[0].meaning == "To dig."
+
+
+def test_contractions_typed_without_an_apostrophe_are_not_slang():
+    lexicon = {"s": [("The latest news.", "wiktionary")], "fire": [("Amazing.", "wiktionary")]}
+    assert spot_slang(lexicon, "brunch thats fire", frozenset()) == ["fire"]  # spaCy: "thats" -> "s"
+
+
+def test_part_of_speech_is_tagged_from_the_search_as_typed():
+    # "that's fire": fire is a noun after "is", not a verb after "thats".
+    fire = {"fire": [("To begin cooking an order.", "wiktionary"), ("Amazing.", "wiktionary")]}
+    assert expand(fire, None, "brunch that's fire").hits[0].meaning == "Amazing."
+
+
+@pytest.mark.parametrize("sense", ["One thousand US dollars.", "One of the best.", "A good one.", "To a great degree."])
+def test_only_person_and_verb_senses_are_filtered(sense):
+    assert _fits(sense, "ADJ", True)
+
+
+@pytest.mark.parametrize("sense", ["A person who acts fancy.", "Someone who brags.", "One who brags.", "To eat."])
+def test_person_and_verb_senses_need_the_right_part_of_speech(sense):
+    assert not _fits(sense, "ADJ", True)
+
+
+def test_contexts_rank_by_the_search_without_the_words_typed_for_the_term():
+    seen = []
+
+    def contexts(term, rest):
+        seen.append((term, rest))
+
+    lexicon = {"popping": [("Lively.", "wiktionary")], "low key": [("Quiet.", "wiktionary")]}
+    expand(lexicon, None, "poppin brunch, low key bar", contexts=contexts)
+    expand(lexicon, None, "poppin", contexts=contexts)  # nothing left: the search as is
+    assert seen == [("popping", "brunch bar"), ("low key", "brunch bar"), ("popping", "poppin")]

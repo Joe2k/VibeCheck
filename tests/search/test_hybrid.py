@@ -106,21 +106,6 @@ def test_review_contexts_are_the_sentences_using_the_word_closest_to_the_query(i
     assert review_contexts(index, "zzzz", "delicious tacos") is None
 
 
-def test_review_contexts_rank_by_the_query_without_the_term(index):
-    # The encoder doesn't know slang, so the term itself would pull in its plain uses ("lit" -> lighting).
-    seen = []
-
-    class Spy:
-        def encode(self, texts, normalize_embeddings=True):
-            seen.extend(texts)
-            return index.encoder.encode(texts, normalize_embeddings)
-
-    spied = dataclasses.replace(index, encoder=Spy())
-    review_contexts(spied, "taco", "delicious Tacos")
-    review_contexts(spied, "taco", "tacos")  # nothing left: rank by the query as is
-    assert seen == ["delicious", "tacos"]
-
-
 def test_s4_weighs_an_everyday_word_by_review_context(index):
     # The fake encoder knows few concepts, so the plain sense is one it can place: makeup.
     lexicon = {"packed": [("Popular and lively.", "wiktionary"), ("Covered in makeup.", "literal")]}

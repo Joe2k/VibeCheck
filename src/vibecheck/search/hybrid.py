@@ -12,7 +12,7 @@ from vibecheck.search.keyword import keyword_search
 from vibecheck.search.rerank import rerank
 from vibecheck.search.semantic import semantic_search
 from vibecheck.search.systems import SYSTEMS
-from vibecheck.slang.expand import _plural_pattern, detect_place_type, expand, words
+from vibecheck.slang.expand import _plural_pattern, detect_place_type, expand
 from vibecheck.slang.rewrite import rewrite
 
 RETRIEVERS = {"bm25": keyword_search, "dense": semantic_search}
@@ -39,20 +39,17 @@ def _sentences_with(index: SearchIndex, term: str) -> np.ndarray:
 
 
 def review_contexts(index: SearchIndex, term: str, query: str, n: int = CONTEXT_SENTENCES) -> np.ndarray | None:
-    """Embeddings of the `n` review sentences that use `term` and read most like the rest of `query`, or None if
-    none do.
+    """Embeddings of the `n` review sentences that use `term` and read most like `query`, or None if none do.
 
     These are how reviewers use the word in a context like the search's: "lit" next to "bar" in "the bar was
-    lit", "dog" next to "friendly" in "dog friendly patio". expand() picks the sense that fits them best. The term
-    itself is left out of the ranking: the encoder doesn't know slang, so "lit" would pull in sentences on lighting.
+    lit", "dog" next to "friendly" in "dog friendly patio". expand() picks the sense that fits them best, passing
+    the search without the slang word as `query`.
     """
     rows = _sentences_with(index, term)
     if not len(rows):
         return None
-    pattern = _plural_pattern(term.split())
-    rest = " ".join(w for w in words(query) if not pattern.fullmatch(w)) or query
     vecs = index.embeddings[rows].astype(np.float32)  # already unit length
-    q = np.asarray(index.encoder.encode([rest], normalize_embeddings=True)[0], dtype=np.float32)
+    q = np.asarray(index.encoder.encode([query], normalize_embeddings=True)[0], dtype=np.float32)
     return vecs[np.argsort(-(vecs @ q), kind="stable")[:n]]
 
 
@@ -86,7 +83,7 @@ def search(index: SearchIndex, query: str, system: str, k: int = TOP_K) -> list[
         return []
     config, slang = SYSTEMS[system], ()
     if config.query == "expanded":
-        contexts = functools.partial(review_contexts, index, query=query)
+        contexts = functools.partial(review_contexts, index)
         expansion = expand(index.lexicon, index.encoder, query, index.common_words, contexts)
         text, slang = expansion.expanded_text, expansion.hits
     else:
