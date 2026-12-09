@@ -2,6 +2,7 @@
 
 import warnings
 from collections.abc import Iterable
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,8 @@ from vibecheck.evaluation.judge import grader_card
 from vibecheck.schema import GraderCard
 from vibecheck.search.hybrid import search
 from vibecheck.search.index import SearchIndex
+from vibecheck.search.systems import SYSTEMS
+from vibecheck.slang.expand import expand
 
 RUN_COLUMNS = ["query_id", "system", "rank", "gmap_id", "score"]
 GRADES = [0, 1, 2, 3]
@@ -137,6 +140,11 @@ def paired_bootstrap(
     return float(d.mean()), float(low), float(high)
 
 
+def _paired(a: pd.Series, b: pd.Series) -> pd.DataFrame:
+    """The two graders side by side, on the index labels both have, without missing grades."""
+    return pd.concat([a, b], axis=1, join="inner").dropna()
+
+
 def weighted_kappa(a: pd.Series, b: pd.Series) -> float:
     """Quadratic-weighted Cohen's kappa between two graders, skipping missing grades.
 
@@ -147,7 +155,7 @@ def weighted_kappa(a: pd.Series, b: pd.Series) -> float:
             raise ValueError("index each grader's grades by (query_id, gmap_id), e.g. df.set_index([...])['grade']")
         if s.index.duplicated().any():
             raise ValueError("a (query_id, gmap_id) pair is graded twice by one grader")
-    pair = pd.concat([a, b], axis=1, join="inner").dropna()
+    pair = _paired(a, b)
     _check_grades(pair.iloc[:, 0])
     _check_grades(pair.iloc[:, 1])
     return float(
@@ -210,3 +218,77 @@ def read_labels(path: Path) -> pd.DataFrame:
     labels["grade"] = pd.to_numeric(labels["grade"])  # raises ValueError on text
     _check_grades(labels["grade"])
     return labels
+
+
+# --- Tables for notebook 08 (Task 12) ---
+
+
+def mean_scores(
+    scores: pd.DataFrame, queries: pd.DataFrame, by: str | None = None, systems: Iterable[str] = tuple(SYSTEMS)
+) -> pd.DataFrame:
+    """Mean P@5 / MRR / nDCG@10 per system (or per `by` column of `queries`, then system) over exactly `queries`.
+
+    Raises if any (query, system) is missing, since a gap would shrink the mean: pass score() the query_ids and systems.
+    """
+    systems = list(systems)
+    scores = scores[scores["query_id"].isin(queries["query_id"]) & scores["system"].isin(systems)]
+    if len(scores) != len(queries) * len(systems):
+        raise ValueError(f"missing scores: {len(scores)} rows for {len(queries)} queries x {len(systems)} systems")
+    keys = ["system"] if by is None else [by, "system"]
+    scores = scores.merge(queries[["query_id", *keys[:-1]]], on="query_id")
+    return scores.groupby(keys)[SCORE_COLUMNS[2:]].mean()
+
+
+def kappa_table(labels: pd.DataFrame, grades: pd.DataFrame) -> pd.DataFrame:
+    """Weighted kappa (and pairs compared) for each pair of human labelers, then majority_label vs the grader.
+
+    Two raters with no graded pairs in common get NaN kappa (and 0 pairs).
+    """
+    keys = ["query_id", "gmap_id"]
+    wide = labels.pivot_table(index=keys, columns="labeler", values="grade", aggfunc="first")
+    comparisons = {f"{a} vs {b}": (wide[a], wide[b]) for a, b in combinations(sorted(wide.columns), 2)}
+    comparisons["majority vs grader"] = (
+        majority_label(labels).set_index(keys)["grade"],
+        grades.set_index(keys)["grade"],
+    )
+    rows = {
+        name: (weighted_kappa(a, b) if (n := len(_paired(a, b))) else np.nan, n) for name, (a, b) in comparisons.items()
+    }
+    return pd.DataFrame.from_dict(rows, orient="index", columns=["kappa", "pairs"])
+
+
+def error_table(
+    index: SearchIndex,
+    scores: pd.DataFrame,
+    runs: pd.DataFrame,
+    grades: pd.DataFrame,
+    test_set: pd.DataFrame,
+    system: str = "S4",
+    n: int = 10,
+) -> pd.DataFrame:
+    """The `n` practice queries where `system` does worst (lowest nDCG@10, then P@5), with its slang hits
+    (from expand on `index`) and its top 3 places as "name (grade)"; "?" marks an ungraded place."""
+    practice = test_set[test_set["split"] == "practice"]
+    worst = (
+        scores[(scores["system"] == system) & scores["query_id"].isin(practice["query_id"])]
+        .sort_values(["ndcg_at_10", "p_at_5", "query_id"])
+        .head(n)
+        .merge(practice, on="query_id")
+    )
+    grade_of = grades.set_index(["query_id", "gmap_id"])["grade"].dropna().to_dict()
+    top = runs[(runs["system"] == system) & (runs["rank"] <= 3)].sort_values("rank")
+    names = index.places["name"]
+
+    def label(query_id: str, gmap_id: str) -> str:
+        grade = grade_of.get((query_id, gmap_id))
+        return f"{names[gmap_id]} ({'?' if grade is None else f'{grade:.0f}'})"
+
+    worst["slang"] = [
+        "; ".join(f"{h.term}: {h.meaning}" for h in expand(index.lexicon, index.encoder, text, index.common_words).hits)
+        or "none"
+        for text in worst["text"]
+    ]
+    worst["top 3"] = [
+        ", ".join(label(q, g) for g in top.loc[top["query_id"] == q, "gmap_id"]) for q in worst["query_id"]
+    ]
+    return worst[["query_id", "kind", "text", "gloss", "p_at_5", "ndcg_at_10", "slang", "top 3"]]

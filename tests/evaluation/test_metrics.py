@@ -6,7 +6,16 @@ import pytest
 from sklearn.metrics import cohen_kappa_score
 
 from vibecheck.config import BOOTSTRAP_N, SPLIT_SEED
-from vibecheck.evaluation.metrics import SCORE_COLUMNS, majority_label, paired_bootstrap, score, weighted_kappa
+from vibecheck.evaluation.metrics import (
+    SCORE_COLUMNS,
+    error_table,
+    kappa_table,
+    majority_label,
+    mean_scores,
+    paired_bootstrap,
+    score,
+    weighted_kappa,
+)
 
 
 def runs_of(rows):
@@ -267,3 +276,99 @@ def test_queries_and_systems_with_no_results_anywhere_score_zero(grades):
     assert len(s) == 4
     assert s.loc[("q001", "A"), "p_at_5"] > 0
     assert (s.drop(("q001", "A"))[["p_at_5", "mrr", "ndcg_at_10"]] == 0).all().all()
+
+
+# --- Tables for notebook 08 ---
+
+
+AB = ["A", "B"]
+
+
+def all_scores(test_set, systems=("A", "B")):
+    """One score row per (query, system): ndcg = query number / 10 for A, 0 for B; p_at_5 and mrr = 1 for A."""
+    rows = [
+        (q, s, float(s == "A"), float(s == "A"), int(q[1:]) / 10 * (s == "A"))
+        for q in test_set["query_id"]
+        for s in systems
+    ]
+    return pd.DataFrame(rows, columns=SCORE_COLUMNS)
+
+
+def test_mean_scores_averages_only_the_given_queries(test_set):
+    test = test_set[test_set["split"] == "test"]  # q003 (plain), q004 (slang), q005 (plain)
+    table = mean_scores(all_scores(test_set), test, systems=AB)
+    assert table.index.tolist() == ["A", "B"] and table.columns.tolist() == ["p_at_5", "mrr", "ndcg_at_10"]
+    assert table.loc["A", "ndcg_at_10"] == pytest.approx(0.4) and table.loc["B"].tolist() == [0, 0, 0]
+
+
+def test_mean_scores_by_kind(test_set):
+    test = test_set[test_set["split"] == "test"]
+    table = mean_scores(all_scores(test_set), test, by="kind", systems=AB)
+    assert table.index.tolist() == [("plain", "A"), ("plain", "B"), ("slang", "A"), ("slang", "B")]
+    assert table.loc[("plain", "A"), "ndcg_at_10"] == pytest.approx(0.4)
+    assert table.loc[("slang", "A"), "ndcg_at_10"] == pytest.approx(0.4)
+
+
+def test_mean_scores_refuses_a_missing_query_or_system(test_set):
+    test = test_set[test_set["split"] == "test"]
+    scores = all_scores(test_set)
+    with pytest.raises(ValueError, match="missing"):
+        mean_scores(scores[scores["query_id"] != "q004"], test, systems=AB)  # q004 never ran: would shrink the mean
+    with pytest.raises(ValueError, match="missing"):
+        mean_scores(scores.drop(index=scores.index[-1]), test, systems=AB)  # one (query, system) gone
+    with pytest.raises(ValueError, match="missing"):
+        mean_scores(scores[scores["system"] == "A"], test, systems=AB)  # B never ran at all
+
+
+def test_kappa_table_has_every_labeler_pair_and_the_grader():
+    pairs = [("q", f"p{i}") for i in range(8)]
+    j, s, p = [0, 1, 2, 3, 0, 1, 2, 3], [0, 1, 2, 2, 0, 1, 3, 3], [1, 1, 2, 3, 0, 0, 2, 3]
+    labels = pd.DataFrame(
+        [
+            (q, g, name, grade)
+            for name, col in zip("JSP", [j, s, p], strict=True)
+            for (q, g), grade in zip(pairs, col, strict=True)
+        ],
+        columns=["query_id", "gmap_id", "labeler", "grade"],
+    )
+    grader = [0, 1, 2, 3, 1, 1, 2, np.nan]  # the last pair failed to grade: skipped
+    grades = pd.DataFrame({"query_id": "q", "gmap_id": [g for _, g in pairs], "grade": grader})
+    table = kappa_table(labels, grades)
+    assert table.index.tolist() == ["J vs P", "J vs S", "P vs S", "majority vs grader"]
+    assert table.loc["J vs S", "kappa"] == pytest.approx(weighted_kappa(g(j), g(s)))
+    majority = majority_label(labels).set_index(["query_id", "gmap_id"])["grade"]
+    assert table.loc["majority vs grader", "kappa"] == pytest.approx(weighted_kappa(majority, g(grader)))
+    assert table["pairs"].tolist() == [8, 8, 8, 7]
+
+
+def test_kappa_table_gives_nan_when_two_raters_share_no_pairs():
+    labels = pd.DataFrame(
+        [("q", "a", "J", 1), ("q", "b", "J", 2), ("q", "c", "S", 3)],
+        columns=["query_id", "gmap_id", "labeler", "grade"],
+    )
+    grades = pd.DataFrame({"query_id": "q", "gmap_id": ["z"], "grade": [2]})  # grader graded none of them
+    table = kappa_table(labels, grades)
+    assert table["pairs"].tolist() == [0, 0]
+    assert table["kappa"].isna().all()
+
+
+def test_error_table_shows_the_worst_practice_queries(index, test_set, grades):
+    runs = runs_of(
+        [
+            ("q001", "S4", 1, "p_taco"),  # practice, grade 0
+            ("q001", "S4", 2, "p_cozy"),  # not graded
+            ("q001", "S4", 3, "p_fancy"),  # grade 3
+            ("q001", "S4", 4, "p_lounge"),  # past the top 3
+            ("q002", "S4", 1, "p_cozy"),  # practice, perfect
+            ("q003", "S4", 1, "p_dive"),  # test: never shown
+            ("q002", "S3", 1, "p_dive"),  # another system: ignored
+        ]
+    )
+    table = error_table(index, score(runs, grades), runs, grades, test_set, system="S4", n=1)
+    assert table.columns.tolist() == ["query_id", "kind", "text", "gloss", "p_at_5", "ndcg_at_10", "slang", "top 3"]
+    row = table.iloc[0]
+    assert len(table) == 1 and row["query_id"] == "q001"
+    assert row["slang"] == "boujee: Fancy, upscale and luxurious."
+    assert row["top 3"] == "Taco Corner (0), Cozy Corner Cafe (?), Gilded Steakhouse (3)"
+    both = error_table(index, score(runs, grades), runs, grades, test_set, system="S4")
+    assert both["query_id"].tolist() == ["q001", "q002"] and both.iloc[1]["slang"] == "none"
