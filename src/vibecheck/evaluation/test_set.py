@@ -59,8 +59,8 @@ def build_frozen(
         print(f"{out} is frozen; pass --force to overwrite")
         return 1
     ts = build_test_set(
-        pd.read_json(hand_path, lines=True, dtype=False, convert_dates=False),
-        pd.read_json(drafts_path, lines=True, dtype=False, convert_dates=False),
+        pd.read_json(hand_path, lines=True, dtype=False),
+        pd.read_json(drafts_path, lines=True, dtype=False),
         tag_test_queries(),
     )
     part = out.with_name(out.name + ".part")
