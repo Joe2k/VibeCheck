@@ -76,7 +76,8 @@ def test_only_the_top_5_and_top_10_count(grades):
 def test_ungraded_and_failed_grades_count_as_zero():
     grades = pd.DataFrame({"query_id": ["q", "q"], "gmap_id": ["x", "y"], "grade": [np.nan, 2]})
     runs = runs_of([("q", "S", 1, "x"), ("q", "S", 2, "z"), ("q", "S", 3, "y")])
-    row = score(runs, grades).iloc[0]
+    with pytest.warns(UserWarning, match="1 grade is NaN"):
+        row = score(runs, grades).iloc[0]
     assert row["mrr"] == pytest.approx(1 / 3) and row["ndcg_at_10"] == pytest.approx((2 / 2) / 2)
 
 
@@ -173,24 +174,45 @@ def test_bootstrap_uses_only_queries_both_systems_have_and_checks_names():
 # --- weighted_kappa() ---
 
 
+def g(values, places=None):
+    """One grader's grades, indexed by (query_id, gmap_id)."""
+    places = places or [f"p{i}" for i in range(len(values))]
+    return pd.Series(values, index=pd.MultiIndex.from_product([["q"], places], names=["query_id", "gmap_id"]))
+
+
 def test_kappa_perfect_and_quadratic():
-    a = pd.Series([0, 1, 2, 3, 0, 1, 2, 3])
+    a = g([0, 1, 2, 3, 0, 1, 2, 3])
     assert weighted_kappa(a, a) == pytest.approx(1.0)
-    near = weighted_kappa(a, pd.Series([0, 1, 2, 2, 0, 1, 2, 2]))  # off by one on the 3s
-    far = weighted_kappa(a, pd.Series([0, 1, 2, 0, 0, 1, 2, 0]))  # off by three on the 3s
+    near = weighted_kappa(a, g([0, 1, 2, 2, 0, 1, 2, 2]))  # off by one on the 3s
+    far = weighted_kappa(a, g([0, 1, 2, 0, 0, 1, 2, 0]))  # off by three on the 3s
     assert 0 < far < near < 1
 
 
-def test_kappa_pairs_by_index_and_skips_missing():
-    a = pd.Series([0, 3, 1, 2], index=["p", "q", "r", "s"])
-    b = pd.Series([np.nan, 2, 1, 3, 0], index=["s", "r", "q", "p", "t"])  # s is missing in b, t in a
-    assert weighted_kappa(a, b) == pytest.approx(weighted_kappa(pd.Series([0, 3, 1]), pd.Series([3, 1, 2])))
+def test_kappa_pairs_by_query_and_place_not_row_order():
+    a = g([0, 1, 2, 3, 0, 1, 2, 3])
+    assert weighted_kappa(a, a.sample(frac=1, random_state=1)) == pytest.approx(1.0)
+
+
+def test_kappa_skips_missing():
+    a = g([0, 3, 1, 2], ["p", "q", "r", "s"])
+    b = g([np.nan, 2, 1, 3, 0], ["s", "r", "q", "p", "t"])  # s is missing in b, t in a
+    assert weighted_kappa(a, b) == pytest.approx(weighted_kappa(g([0, 3, 1]), g([3, 1, 2])))
+
+
+def test_kappa_needs_grades_indexed_by_query_and_place_once():
+    with pytest.raises(ValueError, match="query_id, gmap_id"):
+        weighted_kappa(pd.Series([0, 1, 2]), pd.Series([0, 1, 2]))
+    twice = g([1, 2], ["p", "p"])
+    with pytest.raises(ValueError, match="twice"):
+        weighted_kappa(twice, twice)
 
 
 def test_kappa_weights_use_the_full_0_to_3_scale():
-    a, b = pd.Series([0, 1, 3, 3, 0]), pd.Series([1, 0, 3, 0, 0])  # nobody used grade 2
+    a, b = [0, 1, 3, 3, 0], [1, 0, 3, 0, 0]  # nobody used grade 2
     full = cohen_kappa_score(a, b, weights="quadratic", labels=[0, 1, 2, 3])
-    assert weighted_kappa(a, b) == pytest.approx(full) != pytest.approx(cohen_kappa_score(a, b, weights="quadratic"))
+    assert (
+        weighted_kappa(g(a), g(b)) == pytest.approx(full) != pytest.approx(cohen_kappa_score(a, b, weights="quadratic"))
+    )
 
 
 def test_the_ideal_counts_only_the_10_best_graded_places():
@@ -238,11 +260,11 @@ def test_grades_outside_0_to_3_raise(grades):
     with pytest.raises(ValueError, match="0-3"):
         score(runs_of([("q001", "S", 1, "p_fancy")]), bad)
     with pytest.raises(ValueError, match="0-3"):
-        weighted_kappa(pd.Series([0, 1, 4]), pd.Series([0, 1, 1]))
+        weighted_kappa(g([0, 1, 4]), g([0, 1, 1]))
     with pytest.raises(ValueError, match="0-3"):
-        weighted_kappa(pd.Series([0, 1, 1.6]), pd.Series([0, 1, 1]))
+        weighted_kappa(g([0, 1, 1.6]), g([0, 1, 1]))
     with pytest.raises(ValueError, match="0-3"):
-        weighted_kappa(pd.Series([0, 1, 1]), pd.Series([0, 1, 4]))
+        weighted_kappa(g([0, 1, 1]), g([0, 1, 4]))
     labels = pd.DataFrame({"query_id": ["q"], "gmap_id": ["x"], "labeler": ["J"], "grade": [7]})
     with pytest.raises(ValueError, match="0-3"):
         majority_label(labels)
@@ -305,9 +327,9 @@ def test_kappa_table_has_every_labeler_pair_and_the_grader():
     grades = pd.DataFrame({"query_id": "q", "gmap_id": [g for _, g in pairs], "grade": grader})
     table = kappa_table(labels, grades)
     assert table.index.tolist() == ["J vs P", "J vs S", "P vs S", "majority vs grader"]
-    assert table.loc["J vs S", "kappa"] == pytest.approx(weighted_kappa(pd.Series(j), pd.Series(s)))
-    majority = majority_label(labels)["grade"]
-    assert table.loc["majority vs grader", "kappa"] == pytest.approx(weighted_kappa(majority, pd.Series(grader)))
+    assert table.loc["J vs S", "kappa"] == pytest.approx(weighted_kappa(g(j), g(s)))
+    majority = majority_label(labels).set_index(["query_id", "gmap_id"])["grade"]
+    assert table.loc["majority vs grader", "kappa"] == pytest.approx(weighted_kappa(majority, g(grader)))
     assert table["pairs"].tolist() == [8, 8, 8, 7]
 
 

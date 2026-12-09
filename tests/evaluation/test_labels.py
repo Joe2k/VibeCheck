@@ -6,16 +6,33 @@ from vibecheck.evaluation.metrics import LABEL_COLUMNS, RUN_COLUMNS, labeling_sh
 from vibecheck.schema import GraderCard
 
 
-def test_sheet_hides_the_system_and_pools_top_k(index, test_set):
+def test_sheet_hides_the_system_and_has_one_row_per_pair(index, test_set):
     runs = run_systems(index, test_set, ["S1", "S2"])
     sheet = labeling_sheet(index, runs, test_set, n_queries=2, k=5)
     assert "system" not in sheet.columns and not sheet.duplicated(["query_id", "gmap_id"]).any()
 
 
-def test_read_labels_rejects_bad_grades(tmp_path):
-    pd.DataFrame({"query_id": ["q"], "gmap_id": ["x"], "labeler": ["J"], "grade": [4]}).to_csv(tmp_path / "l.csv")
+@pytest.mark.parametrize("grade", [4, 2.5, -1])
+def test_read_labels_rejects_bad_grades(tmp_path, grade):
+    pd.DataFrame({"query_id": ["q"], "gmap_id": ["x"], "labeler": ["J"], "grade": [grade]}).to_csv(tmp_path / "l.csv")
     with pytest.raises(ValueError):
         read_labels(tmp_path / "l.csv")
+
+
+def test_read_labels_rejects_a_pasted_twice_export_or_a_blank_labeler(tmp_path):
+    twice = pd.DataFrame({"query_id": ["q", "q"], "gmap_id": ["x", "x"], "labeler": ["J", "J"], "grade": [1, 1]})
+    twice.to_csv(tmp_path / "twice.csv")
+    with pytest.raises(ValueError, match="twice"):
+        read_labels(tmp_path / "twice.csv")
+    blank = pd.DataFrame({"query_id": ["q"], "gmap_id": ["x"], "labeler": [None], "grade": [1]})
+    blank.to_csv(tmp_path / "blank.csv")
+    with pytest.raises(ValueError, match="labeler"):
+        read_labels(tmp_path / "blank.csv")
+
+
+def test_read_labels_keeps_ids_as_text(tmp_path):
+    pd.DataFrame({"query_id": ["007"], "gmap_id": ["0x1"], "labeler": ["J"], "grade": [2]}).to_csv(tmp_path / "l.csv")
+    assert read_labels(tmp_path / "l.csv")["query_id"].tolist() == ["007"]
 
 
 @pytest.fixture
@@ -46,7 +63,7 @@ def _runs():
 
 def test_sheet_pools_top_k_deduped_with_an_empty_grade_column(index, test_set, cards):
     sheet = labeling_sheet(index, _runs(), test_set.iloc[:2], n_queries=20, k=2)  # fewer rows than n_queries: all
-    assert list(sheet.columns) == ["query_id", "gmap_id", "query", "gloss", "card_text", "grade"]
+    assert list(sheet.columns) == ["query_id", "gmap_id", "gloss", "card_text", "grade"]  # gloss only, like the judge
     assert sheet["grade"].isna().all()
     assert sorted(zip(sheet["query_id"], sheet["gmap_id"], strict=True)) == [
         ("q001", "a"),
@@ -54,7 +71,7 @@ def test_sheet_pools_top_k_deduped_with_an_empty_grade_column(index, test_set, c
         ("q001", "c"),
         ("q002", "a"),
     ]
-    assert set(sheet["query"]) == {"boujee dinner spot", "cozy cafe"}
+    assert sheet["query_id"].is_monotonic_increasing  # each query's rows together
 
 
 def test_sheet_samples_n_queries_at_random_reproducibly(index, test_set, cards):
