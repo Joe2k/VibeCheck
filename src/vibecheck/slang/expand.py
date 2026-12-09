@@ -1,16 +1,26 @@
 """Slang -> plain words, using only the dictionaries (no hand-written meanings), and place type."""
 
 import re
+from collections.abc import Callable
 from string import ascii_lowercase
 
 import numpy as np
 from spacy.lang.en.stop_words import STOP_WORDS
+from wordfreq import zipf_frequency
 
-from vibecheck.config import CATEGORY_KEYWORDS, FILLER_WORDS, FUZZY_MIN_LEN, PLAIN_WORDS_KEPT, SENSE_ANCHOR
+from vibecheck.config import (
+    CATEGORY_KEYWORDS,
+    FILLER_WORDS,
+    FUZZY_MIN_LEN,
+    PLAIN_WORDS_KEPT,
+    REAL_WORD_ZIPF,
+    SENSE_ANCHOR,
+)
 from vibecheck.data.sentences import lemmatize
 from vibecheck.schema import Encoder, Expansion, SlangHit, SlangLexicon
 
 WORD = re.compile(r"[a-z]+")
+NEGATION = re.compile(r"\b(?:without|not|rather than|except)\b", re.IGNORECASE)
 
 
 def words(text: str) -> list[str]:
@@ -35,9 +45,15 @@ def detect_place_type(query: str) -> str | None:
     return None
 
 
-def _skip(word: str, common: frozenset[str]) -> bool:
-    """Stopwords, place-type words and common words are never slang."""
-    return word in STOP_WORDS or word in common or any(p.fullmatch(word) for p in PLACE_TYPE_PATTERNS.values())
+def _skip(word: str, lemma: str) -> bool:
+    """Stopwords, contractions ("isnt" -> "not") and place-type words are never slang."""
+    return word in STOP_WORDS or lemma in STOP_WORDS or any(p.fullmatch(word) for p in PLACE_TYPE_PATTERNS.values())
+
+
+def _usable(lexicon: SlangLexicon, term: str, common: frozenset[str]) -> bool:
+    """In the lexicon, and if it's a common word, with plain senses to weigh it against ("lit" yes, "quiet" no)."""
+    senses = lexicon.get(term, ())
+    return bool(senses) and (term not in common or any(source == "literal" for _, source in senses))
 
 
 def _edits1(word: str) -> set[str]:
@@ -49,52 +65,85 @@ def _edits1(word: str) -> set[str]:
     return deletes | swaps | inserts
 
 
-def _match(lexicon: SlangLexicon, word: str) -> str | None:
-    """The lexicon term for `word`: exact, or within edit distance 1 if it has 5+ letters."""
-    if word in lexicon:
-        return word
-    if len(word) < FUZZY_MIN_LEN:
+def _match(lexicon: SlangLexicon, word: str, lemma: str, common: frozenset[str]) -> str | None:
+    """The lexicon term for `word`: itself, its base form, or its dropped-g form ("poppin" -> "popping"), the
+    first with a Wiktionary sense winning. Else, for a 5+ letter word that isn't real English, the nearest term
+    within edit distance 1 ("boujie" -> "boujee", but never "hangouts" -> "handouts")."""
+    forms = [word, lemma] + ([word + "g"] if word.endswith("in") else [])
+    found = [f for f in dict.fromkeys(forms) if _usable(lexicon, f, common)]
+    curated = [f for f in found if any(source == "wiktionary" for _, source in lexicon[f])]
+    if found:
+        return (curated or found)[0]
+    if len(word) < FUZZY_MIN_LEN or max(zipf_frequency(word, "en"), zipf_frequency(lemma, "en")) >= REAL_WORD_ZIPF:
         return None
-    near = sorted(t for t in _edits1(word) if t in lexicon)
+    near = sorted(t for t in _edits1(word) if t not in common and t in lexicon)
     return near[0] if near else None
 
 
 def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> list[str]:
-    """Lexicon terms in the query, two-word phrases first, in query order."""
-    tokens, found, i = words(query), [], 0
+    """Lexicon terms in the query, two-word phrases first (by spelling or base form), in query order."""
+    tokens = words(query)
+    lemmas = [lemma or token for token, lemma in zip(tokens, lemmatize(tokens), strict=True)] if tokens else []
+    found, i = [], 0
     while i < len(tokens):
-        pair = tokens[i : i + 2]
-        if len(pair) == 2 and not all(w in common or w in STOP_WORDS for w in pair) and " ".join(pair) in lexicon:
-            found.append(" ".join(pair))
+        pairs = dict.fromkeys([" ".join(tokens[i : i + 2]), " ".join(lemmas[i : i + 2])])
+        phrase = next((p for p in pairs if p.count(" ") == 1 and _usable(lexicon, p, common)), None)
+        if phrase and not any(w in STOP_WORDS for w in tokens[i : i + 2]):
+            found.append(phrase)
             i += 2
             continue
-        term = None if _skip(tokens[i], common) else _match(lexicon, tokens[i])
-        if term and term not in common:
+        term = None if _skip(tokens[i], lemmas[i]) else _match(lexicon, tokens[i], lemmas[i], common)
+        if term:
             found.append(term)
         i += 1
     return list(dict.fromkeys(found))
 
 
-def choose_sense(encoder: Encoder, query: str, senses: list[tuple[str, str]]) -> tuple[str, str]:
-    """The (sense, source) that reads most like a place review (cosine to SENSE_ANCHOR)."""
+def choose_sense(
+    encoder: Encoder, query: str, senses: list[tuple[str, str]], contexts: np.ndarray | None = None
+) -> tuple[str, str]:
+    """The (sense, source) that best fits a place review (cosine to SENSE_ANCHOR) plus, when given, the review
+    sentences that use the word in a context like the query's (mean cosine to `contexts`): a Lesk-style choice.
+    The query itself isn't scored: the encoder doesn't know slang, so it matched spellings ("slaps" -> slap bass).
+    """
     if len(senses) == 1 or encoder is None:
         return senses[0]
     vecs = encoder.encode([SENSE_ANCHOR] + [sense for sense, _ in senses], normalize_embeddings=True)
-    return senses[int(np.argmax(vecs[1:] @ vecs[0]))]
+    scores = vecs[1:] @ vecs[0]
+    if contexts is not None and len(contexts):
+        scores = scores + (vecs[1:] @ np.asarray(contexts, dtype=np.float32).T).mean(axis=1)
+    return senses[int(np.argmax(scores))]
 
 
 def plain_words(sense: str) -> list[str]:
-    """The sense's content-word lemmas, minus filler, unique, at most PLAIN_WORDS_KEPT."""
-    kept = [w for w in lemmatize([sense])[0].split() if w not in FILLER_WORDS]
+    """The sense's content-word lemmas up to a negation ("Fancy, without snobbery" -> fancy), minus filler, unique,
+    at most PLAIN_WORDS_KEPT."""
+    kept = [w for w in lemmatize([NEGATION.split(sense)[0]])[0].split() if w not in FILLER_WORDS]
     return list(dict.fromkeys(kept))[:PLAIN_WORDS_KEPT]
 
 
-def expand(lexicon: SlangLexicon, encoder: Encoder, query: str, common: frozenset[str] = frozenset()) -> Expansion:
-    """Append the plain words of each slang term's chosen sense to the query."""
-    hits, added = [], []
+def expand(
+    lexicon: SlangLexicon,
+    encoder: Encoder,
+    query: str,
+    common: frozenset[str] = frozenset(),
+    contexts: Callable[[str], np.ndarray | None] | None = None,
+) -> Expansion:
+    """Append the plain words of each slang term's chosen sense to the query.
+
+    `contexts(term)` gives unit vectors of review sentences that use the term, closest to the query. A term whose
+    chosen sense is a plain one ("dimly lit") or adds no new word ("trendy" = "A trendy person.") isn't a hit.
+    """
+    have = set(lemmatize([query])[0].split()) | set(words(query))
+    hits = []
     for term in spot_slang(lexicon, query, common):
-        sense, source = choose_sense(encoder, query, lexicon[term])
-        hits.append(SlangHit(term, sense, source))
-        added += plain_words(sense)
-    expanded = " ".join([query, *added]) if added else query
-    return Expansion(query, expanded, tuple(hits), detect_place_type(query))
+        sense, source = choose_sense(encoder, query, lexicon[term], contexts(term) if contexts else None)
+        if source != "literal" and set(plain_words(sense)) - have:
+            hits.append(SlangHit(term, sense, source))
+    hits = tuple(hits)
+    return Expansion(query, expanded_text(query, hits), hits, detect_place_type(query))
+
+
+def expanded_text(query: str, hits: tuple[SlangHit, ...]) -> str:
+    """The query plus the plain words of each hit's sense."""
+    return " ".join([query, *(w for h in hits for w in plain_words(h.meaning))])

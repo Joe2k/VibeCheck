@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from vibecheck.schema import Expansion
+from vibecheck.schema import Expansion, SlangHit
 from vibecheck.slang import expand as expand_module
 from vibecheck.slang.expand import choose_sense, expand, plain_words, spot_slang
 
@@ -48,7 +48,7 @@ def test_place_type_and_slang_together(lexicon, encoder):
 def test_two_word_phrases_match_before_their_words(encoder):
     lexicon = {"low key": [("Understated.", "wiktionary")], "key": [("Important.", "wiktionary")]}
     assert spot_slang(lexicon, "a low key bar", frozenset()) == ["low key"]
-    assert spot_slang({"dim sum": [("x", "wiktionary")]}, "dim sum", frozenset({"dim", "sum"})) == []
+    assert spot_slang({"coffee and": [("Cheap.", "wiktionary")]}, "coffee and cake", frozenset()) == []
 
 
 def test_each_term_is_reported_once(lexicon):
@@ -86,3 +86,51 @@ def test_sense_is_scored_against_the_review_anchor_not_the_query(monkeypatch):
     senses = [("Slap bass on a guitar.", "wiktionary"), ("Food, drinks and service.", "wiktionary")]
     monkeypatch.setattr(expand_module, "SENSE_ANCHOR", "food drinks service")
     assert choose_sense(SpellingEncoder(), "burger that slaps", senses) == senses[1]
+
+
+EVERYDAY = {"lit": [("Exciting and lively.", "wiktionary"), ("Illuminated.", "literal")]}
+
+
+def test_everyday_word_gets_its_slang_sense_only_when_review_context_fits(encoder):
+    lively = encoder.encode(["Lively crowd on Fridays."])
+    assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term: lively).hits == (
+        SlangHit("lit", "Exciting and lively.", "wiktionary"),
+    )
+    plain = encoder.encode(["Illuminated."])
+    assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term: plain).hits == ()
+
+
+def test_common_word_without_plain_senses_is_still_skipped(encoder):
+    assert expand({"quiet": [("Secret.", "wiktionary")]}, encoder, "quiet bar", frozenset({"quiet"})).hits == ()
+
+
+def test_real_words_are_never_fuzzy_matched(encoder):
+    lexicon = {"handouts": [("Gifts of money.", "wiktionary")], "boujee": [("Fancy.", "wiktionary")]}
+    assert spot_slang(lexicon, "chill hangouts", frozenset()) == []
+    assert spot_slang(lexicon, "boujie hangouts", frozenset()) == ["boujee"]
+
+
+def test_base_forms_and_dropped_g_are_looked_up_preferring_wiktionary():
+    lexicon = {
+        "vibe": [("Atmosphere.", "wiktionary")],
+        "poppin": [("What's up.", "urban_dictionary")],
+        "popping": [("Lively.", "wiktionary")],
+    }
+    assert spot_slang(lexicon, "good vibes, poppin bar", frozenset()) == ["vibe", "popping"]
+
+
+def test_phrases_match_by_base_form():
+    lexicon = {"hit different": [("To affect deeply.", "wiktionary")]}
+    assert spot_slang(lexicon, "ramen that hits different", frozenset()) == ["hit different"]
+
+
+def test_contractions_are_not_slang():
+    assert spot_slang({"isnt": [("Something lacking.", "wiktionary")]}, "place that isnt loud", frozenset()) == []
+
+
+def test_plain_words_stop_at_a_negation():
+    assert plain_words("Fancy or good-looking, without connotations of snobbery.") == ["fancy", "good", "look"]
+
+
+def test_a_sense_that_adds_no_new_word_is_not_a_hit(encoder):
+    assert expand({"trendy": [("A trendy person.", "wiktionary")]}, encoder, "trendy cafe").hits == ()

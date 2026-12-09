@@ -5,14 +5,14 @@ import re
 
 import numpy as np
 
-from vibecheck.config import EVIDENCE_N, RETRIEVE_K, RRF_C, TOP_K
+from vibecheck.config import CONTEXT_SENTENCES, EVIDENCE_N, RETRIEVE_K, RRF_C, TOP_K
 from vibecheck.schema import Result
 from vibecheck.search.index import SearchIndex
 from vibecheck.search.keyword import keyword_search
 from vibecheck.search.rerank import rerank
 from vibecheck.search.semantic import semantic_search
 from vibecheck.search.systems import SYSTEMS
-from vibecheck.slang.expand import detect_place_type, expand
+from vibecheck.slang.expand import _plural_pattern, detect_place_type, expand
 from vibecheck.slang.rewrite import rewrite
 
 RETRIEVERS = {"bm25": keyword_search, "dense": semantic_search}
@@ -30,6 +30,26 @@ def candidate_mask(index: SearchIndex, place_type: str | None) -> np.ndarray:
     """True for sentences of the right place type (any type if None) that aren't negative."""
     groups, not_negative = sentence_groups(index)
     return not_negative if place_type is None else not_negative & (groups == place_type)
+
+
+@functools.lru_cache(maxsize=4096)
+def _sentences_with(index: SearchIndex, term: str) -> np.ndarray:
+    """Ids of the sentences that use `term` or its plural. Cached: a scan of every sentence takes ~0.3 s."""
+    return np.flatnonzero(index.sentences["text"].str.contains(_plural_pattern([term])).to_numpy())
+
+
+def review_contexts(index: SearchIndex, term: str, query: str, n: int = CONTEXT_SENTENCES) -> np.ndarray | None:
+    """Embeddings of the `n` review sentences that use `term` and read most like `query`, or None if none do.
+
+    These are how reviewers use the word in a context like the search's: "lit" next to "bar" in "the bar was
+    lit", "dog" next to "friendly" in "dog friendly patio". expand() picks the sense that fits them best.
+    """
+    rows = _sentences_with(index, term)
+    if not len(rows):
+        return None
+    vecs = index.embeddings[rows].astype(np.float32)  # already unit length
+    q = np.asarray(index.encoder.encode([query], normalize_embeddings=True)[0], dtype=np.float32)
+    return vecs[np.argsort(-(vecs @ q), kind="stable")[:n]]
 
 
 def rrf_merge(lists: list[list[tuple[int, float]]], c: int = RRF_C) -> dict[int, float]:
@@ -62,7 +82,8 @@ def search(index: SearchIndex, query: str, system: str, k: int = TOP_K) -> list[
         return []
     config, slang = SYSTEMS[system], ()
     if config.query == "expanded":
-        expansion = expand(index.lexicon, index.encoder, query, index.common_words)
+        contexts = functools.partial(review_contexts, index, query=query)
+        expansion = expand(index.lexicon, index.encoder, query, index.common_words, contexts)
         text, slang = expansion.expanded_text, expansion.hits
     else:
         text = rewrite(query) if config.query == "rewritten" else query

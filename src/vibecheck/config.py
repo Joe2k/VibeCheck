@@ -151,6 +151,10 @@ PLAIN_WORDS_KEPT = 5
 # ("slaps" -> slap bass, "goated" -> Pontiac GTO): 6/13 right senses vs 11/13 on 13 practice slang words.
 SENSE_ANCHOR = "a review of a restaurant, cafe or bar: the food, drinks, service, atmosphere, price and crowd"
 FUZZY_MIN_LEN = 5  # query words this long may match slang within edit distance 1 ("boujie" -> "boujee")
+# ...unless the word (or its base form) is this frequent in English (wordfreq Zipf): hangouts 2.7, boozy 2.5 vs
+# boujie 0, goated 1.1. Without it "hangouts" became "handouts" and "brunches" became "bruncles".
+REAL_WORD_ZIPF = 2.5
+CONTEXT_SENTENCES = 30  # review sentences using a slang word, closest to the search, that vote on its sense
 FILLER_WORDS = {"person", "people", "someone", "something", "use", "describe", "term", "slang"}  # lemmas
 COMMON_SHARE = 1e-4  # a word in more than this share of review sentences is not slang
 # A word at least this frequent in general English (wordfreq Zipf scale) is an everyday word, not slang:
