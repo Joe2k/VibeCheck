@@ -251,6 +251,9 @@ def test_grades_outside_0_to_3_raise(grades):
 # --- Tables for notebook 08 ---
 
 
+AB = ["A", "B"]
+
+
 def all_scores(test_set, systems=("A", "B")):
     """One score row per (query, system): ndcg = query number / 10 for A, 0 for B; p_at_5 and mrr = 1 for A."""
     rows = [
@@ -263,14 +266,14 @@ def all_scores(test_set, systems=("A", "B")):
 
 def test_mean_scores_averages_only_the_given_queries(test_set):
     test = test_set[test_set["split"] == "test"]  # q003 (plain), q004 (slang), q005 (plain)
-    table = mean_scores(all_scores(test_set), test)
+    table = mean_scores(all_scores(test_set), test, systems=AB)
     assert table.index.tolist() == ["A", "B"] and table.columns.tolist() == ["p_at_5", "mrr", "ndcg_at_10"]
     assert table.loc["A", "ndcg_at_10"] == pytest.approx(0.4) and table.loc["B"].tolist() == [0, 0, 0]
 
 
 def test_mean_scores_by_kind(test_set):
     test = test_set[test_set["split"] == "test"]
-    table = mean_scores(all_scores(test_set), test, by="kind")
+    table = mean_scores(all_scores(test_set), test, by="kind", systems=AB)
     assert table.index.tolist() == [("plain", "A"), ("plain", "B"), ("slang", "A"), ("slang", "B")]
     assert table.loc[("plain", "A"), "ndcg_at_10"] == pytest.approx(0.4)
     assert table.loc[("slang", "A"), "ndcg_at_10"] == pytest.approx(0.4)
@@ -280,9 +283,11 @@ def test_mean_scores_refuses_a_missing_query_or_system(test_set):
     test = test_set[test_set["split"] == "test"]
     scores = all_scores(test_set)
     with pytest.raises(ValueError, match="missing"):
-        mean_scores(scores[scores["query_id"] != "q004"], test)  # q004 never ran: would shrink the mean
+        mean_scores(scores[scores["query_id"] != "q004"], test, systems=AB)  # q004 never ran: would shrink the mean
     with pytest.raises(ValueError, match="missing"):
-        mean_scores(scores.drop(index=scores.index[-1]), test)  # one (query, system) gone
+        mean_scores(scores.drop(index=scores.index[-1]), test, systems=AB)  # one (query, system) gone
+    with pytest.raises(ValueError, match="missing"):
+        mean_scores(scores[scores["system"] == "A"], test, systems=AB)  # B never ran at all
 
 
 def test_kappa_table_has_every_labeler_pair_and_the_grader():

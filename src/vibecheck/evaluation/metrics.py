@@ -1,5 +1,6 @@
 """Run the systems, pool the places, score them (P@5, MRR, nDCG@10), and check the scores hold up."""
 
+from collections.abc import Iterable
 from itertools import combinations
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from vibecheck.evaluation.judge import grader_card
 from vibecheck.schema import GraderCard
 from vibecheck.search.hybrid import search
 from vibecheck.search.index import SearchIndex
+from vibecheck.search.systems import SYSTEMS
 from vibecheck.slang.expand import expand
 
 RUN_COLUMNS = ["query_id", "system", "rank", "gmap_id", "score"]
@@ -120,9 +122,14 @@ def paired_bootstrap(
     return float(d.mean()), float(low), float(high)
 
 
+def _paired(a: pd.Series, b: pd.Series) -> pd.DataFrame:
+    """The two graders side by side, on the index labels both have, without missing grades."""
+    return pd.concat([a, b], axis=1, join="inner").dropna()
+
+
 def weighted_kappa(a: pd.Series, b: pd.Series) -> float:
     """Quadratic-weighted Cohen's kappa between two graders, pairing grades by index and skipping missing ones."""
-    pair = pd.concat([a, b], axis=1, join="inner").dropna()
+    pair = _paired(a, b)
     _check_grades(pair.iloc[:, 0])
     _check_grades(pair.iloc[:, 1])
     return float(
@@ -173,14 +180,17 @@ def read_labels(path: Path) -> pd.DataFrame:
 # --- Tables for notebook 08 (Task 12) ---
 
 
-def mean_scores(scores: pd.DataFrame, queries: pd.DataFrame, by: str | None = None) -> pd.DataFrame:
+def mean_scores(
+    scores: pd.DataFrame, queries: pd.DataFrame, by: str | None = None, systems: Iterable[str] = tuple(SYSTEMS)
+) -> pd.DataFrame:
     """Mean P@5 / MRR / nDCG@10 per system (or per `by` column of `queries`, then system) over exactly `queries`.
 
     Raises if any (query, system) is missing: score() only sees queries in the runs, so a gap would shrink the mean.
     """
-    scores = scores[scores["query_id"].isin(queries["query_id"])]
-    if len(scores) != len(queries) * scores["system"].nunique():
-        raise ValueError(f"missing scores: {len(scores)} rows for {len(queries)} queries x the systems")
+    systems = list(systems)
+    scores = scores[scores["query_id"].isin(queries["query_id"]) & scores["system"].isin(systems)]
+    if len(scores) != len(queries) * len(systems):
+        raise ValueError(f"missing scores: {len(scores)} rows for {len(queries)} queries x {len(systems)} systems")
     keys = ["system"] if by is None else [by, "system"]
     scores = scores.merge(queries[["query_id", *keys[:-1]]], on="query_id")
     return scores.groupby(keys)[SCORE_COLUMNS[2:]].mean()
@@ -190,15 +200,12 @@ def kappa_table(labels: pd.DataFrame, grades: pd.DataFrame) -> pd.DataFrame:
     """Weighted kappa (and pairs compared) for each pair of human labelers, then majority_label vs the grader."""
     keys = ["query_id", "gmap_id"]
     wide = labels.pivot_table(index=keys, columns="labeler", values="grade", aggfunc="first")
-    graders = {f"{a} vs {b}": (wide[a], wide[b]) for a, b in combinations(sorted(wide.columns), 2)}
-    graders["majority vs grader"] = (
+    comparisons = {f"{a} vs {b}": (wide[a], wide[b]) for a, b in combinations(sorted(wide.columns), 2)}
+    comparisons["majority vs grader"] = (
         majority_label(labels).set_index(keys)["grade"],
         grades.set_index(keys)["grade"],
     )
-    rows = {
-        name: (weighted_kappa(a, b), len(pd.concat([a, b], axis=1, join="inner").dropna()))
-        for name, (a, b) in graders.items()
-    }
+    rows = {name: (weighted_kappa(a, b), len(_paired(a, b))) for name, (a, b) in comparisons.items()}
     return pd.DataFrame.from_dict(rows, orient="index", columns=["kappa", "pairs"])
 
 
