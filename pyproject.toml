@@ -50,7 +50,7 @@ stats = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePr
 features = { cmd = "jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/04_features.ipynb", deps = ["data"], help = "Notebook 04: feature prototype on 3 places" }
 test = { cmd = "pytest -q", help = "Unit tests" }
 lint = { sequence = ["ruff check src tests notebooks", "ruff format --check src tests"], default_item_type = "cmd", help = "Ruff lint + format check" }
-index = { sequence = ["build_sentences", "build_bm25", "build_embeddings", "build_sentiment", "build_slang"], help = "Every search-index file (placeholders until Tasks 5, 6, 13, 14, 20; Task 15 makes them skip existing files)" }
+index = { sequence = ["build_sentences", "build_bm25", "build_embeddings", "build_sentiment", "build_slang"], help = "Every search-index file (placeholders until Tasks 6, 13, 14, 20; Task 15 makes them skip existing files)" }
 build_sentences = { cmd = "python -m vibecheck.data.sentences", help = "sentences.parquet" }
 build_bm25 = { cmd = "python -m vibecheck.search.keyword --build", help = "bm25_index.pkl (Task 6)" }
 build_embeddings = { cmd = "python -m vibecheck.features.embeddings", help = "embeddings.npy (Task 13)" }
