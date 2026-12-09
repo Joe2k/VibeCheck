@@ -1,0 +1,64 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from vibecheck.app.api import EXAMPLES, create_app
+
+
+@pytest.fixture
+def client(index, tmp_path):
+    return TestClient(create_app(index, cache_dir=tmp_path))
+
+
+def test_search_returns_ranked_cards_with_slang(client):
+    body = client.get("/api/search", params={"q": "boujee dinner spot", "system": "S4"}).json()
+    top = body["results"][0]
+    assert top["rank"] == 1 and top["name"] == "Gilded Steakhouse" and top["evidence_texts"]
+    assert body["slang"][0]["term"] == "boujee" and "fancy" in body["searched_for"].lower()
+
+
+def test_keyword_search_searches_the_words_as_typed(client):
+    body = client.get("/api/search", params={"q": "boujee dinner spot", "system": "S1"}).json()
+    assert body["slang"] == [] and body["searched_for"] == "boujee dinner spot"
+
+
+@pytest.mark.parametrize("system", ["S5", "S9"])
+def test_search_refuses_paid_or_unknown_systems(client, system):
+    assert client.get("/api/search", params={"q": "cozy cafe", "system": system}).status_code == 400
+
+
+def test_blank_search_is_empty_not_an_error(client):
+    assert client.get("/api/search", params={"q": " ?! "}).json()["results"] == []
+
+
+def test_compare_puts_vibecheck_next_to_keyword(client):
+    body = client.get("/api/compare", params={"q": "cheap bar in the Mission"}).json()
+    assert {"vibecheck", "keyword", "slang"} <= body.keys() and "neighbourhood" in body["note"]
+
+
+def test_examples_are_test_searches(client):
+    assert client.get("/api/examples").json() == list(EXAMPLES)
+
+
+def test_slang_lookup(client):
+    assert client.get("/api/slang", params={"term": "Boujee"}).json()["senses"][0]["meaning"].startswith("Fancy")
+    assert client.get("/api/slang", params={"term": "zzzz"}).json()["senses"] == []
+
+
+def test_similarity_of_a_phrase_with_itself_is_one(client):
+    body = client.get("/api/similarity", params={"a": "cozy cafe", "b": "cozy cafe"}).json()
+    assert body["cosine"] == pytest.approx(1.0, abs=1e-3)
+
+
+def test_place_shows_its_sentiment(client):
+    body = client.get("/api/place/p_cozy").json()
+    assert body["name"] == "Cozy Corner Cafe" and body["sentiment"] == {"positive": 2, "neutral": 0, "negative": 1}
+    assert client.get("/api/place/nope").status_code == 404
+
+
+def test_explore_places_has_a_point_per_place(client):
+    points = client.get("/api/explore/places").json()
+    assert len(points) == 6 and {"x", "y", "group", "name"} <= points[0].keys()
+
+
+def test_home_page_is_served(client):
+    assert "VibeCheck" in client.get("/").text
