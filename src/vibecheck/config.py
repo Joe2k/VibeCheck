@@ -64,6 +64,7 @@ UD_MIN_UPVOTE_RATIO = 0.7
 VIBE_SEED = ["atmosphere", "vibe", "ambiance"]
 VIBE_PHRASES_N = 5
 VIBE_DIVERSITY = 0.5
+VIBE_MAX_REVIEWS = 25  # newest reviews per place fed to KeyBERT (keeps the build near 1.5 h)
 
 # --- Reports ---
 
