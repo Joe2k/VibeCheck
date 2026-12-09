@@ -522,7 +522,7 @@ async function boot() {
 
   if (!systems[state.system]) state.system = "S4";
   const sysEl = $("#systems");
-  sysEl.innerHTML = Object.entries(systems).map(([k, v]) => `<button type="button" class="chip" role="radio" data-s="${k}" aria-checked="${k === state.system}" title="${esc(v)}">${k} · ${esc(v)}</button>`).join("");
+  sysEl.innerHTML = Object.entries(systems).map(([k, v]) => `<button type="button" class="chip" role="radio" data-s="${k}" aria-checked="${k === state.system}" title="${k}: ${esc(v)}"><span class="sys-id">${k}</span> ${esc(v)}</button>`).join("");
   sysEl.addEventListener("click", (e) => {
     const b = e.target.closest(".chip"); if (!b) return;
     state.system = b.dataset.s;

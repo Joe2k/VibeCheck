@@ -48,10 +48,10 @@ EXAMPLES = (
 )
 LIVE_SYSTEMS = tuple(s for s in SYSTEMS if s != "S5")  # S5 calls a paid LLM on every search
 SYSTEM_NAMES = {
-    "S1": "Keyword (BM25)",
-    "S2": "Meaning (embeddings)",
+    "S1": "Keyword",
+    "S2": "Meaning",
     "S3": "Keyword + meaning",
-    "S4": "VibeCheck (+ slang)",
+    "S4": "VibeCheck",
     "S6": "VibeCheck + re-rank",
 }
 SCORE_NAMES = {**SYSTEM_NAMES, "S5": "LLM rewrite (not live)"}

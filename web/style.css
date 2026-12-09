@@ -135,12 +135,13 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .seg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .seg-label { font: 600 15px var(--head); color: var(--soft); }
 .seg .chip { min-height: 38px; padding: 6px 13px; font-size: 14px; }
+.sys-id { font-size: 11px; opacity: .6; margin-right: 2px; }
 .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 700; }
 .switch input { position: absolute; opacity: 0; }
-.switch-track { width: 50px; height: 28px; border: var(--border); border-radius: 999px; background: var(--lav); position: relative; transition: background .2s; flex: none; }
-.switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--white); border: 2.5px solid var(--ink); transition: transform .2s var(--ease); }
+.switch-track { box-sizing: border-box; width: 48px; height: 28px; border: var(--border); border-radius: 999px; background: var(--lav); position: relative; transition: background .2s; flex: none; }
+.switch-track::after { content: ""; box-sizing: border-box; position: absolute; top: 50%; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--white); border: 2px solid var(--ink); transform: translateY(-50%); transition: transform .2s var(--ease); }
 .switch input:checked + .switch-track { background: var(--teal); }
-.switch input:checked + .switch-track::after { transform: translateX(22px); }
+.switch input:checked + .switch-track::after { transform: translate(20px, -50%); }
 .switch input:focus-visible + .switch-track { outline: 3px solid var(--violet); outline-offset: 3px; }
 
 .status { min-height: 0; text-align: center; color: var(--soft); font-weight: 700; }
