@@ -259,3 +259,11 @@ def test_grades_outside_0_to_3_raise(grades):
     labels = pd.DataFrame({"query_id": ["q"], "gmap_id": ["x"], "labeler": ["J"], "grade": [7]})
     with pytest.raises(ValueError, match="0-3"):
         majority_label(labels)
+
+
+def test_queries_and_systems_with_no_results_anywhere_score_zero(grades):
+    runs = runs_of([("q001", "A", 1, "p_fancy")])  # q002 and system B returned nothing at all
+    s = score(runs, grades, query_ids=["q001", "q002"], systems=["A", "B"]).set_index(["query_id", "system"])
+    assert len(s) == 4
+    assert s.loc[("q001", "A"), "p_at_5"] > 0
+    assert (s.drop(("q001", "A"))[["p_at_5", "mrr", "ndcg_at_10"]] == 0).all().all()

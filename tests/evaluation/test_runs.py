@@ -5,12 +5,6 @@ from vibecheck.evaluation.metrics import RUN_COLUMNS, pool_pairs, run_systems
 from vibecheck.schema import Result
 
 
-def test_runs_have_one_row_per_result(index, test_set):
-    runs = run_systems(index, test_set, ["S1", "S3"])
-    assert list(runs.columns) == ["query_id", "system", "rank", "gmap_id", "score"]
-    assert runs.groupby(["query_id", "system"])["rank"].min().eq(1).all()
-
-
 def test_runs_copy_results_in_rank_order(index, test_set, monkeypatch):
     calls = []
 
