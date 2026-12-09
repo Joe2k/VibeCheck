@@ -117,7 +117,8 @@ def search_places(index: Index, q: str, system: str = "S4", k: int = TOP_K) -> d
 @router.get("/slang")
 def slang(index: Index, term: str) -> dict:
     key = term.strip().lower()
-    return {"term": key, "senses": [{"meaning": m, "source": s} for m, s in index.lexicon.get(key, [])]}
+    senses = [{"meaning": m, "source": s} for m, s in index.lexicon.get(key, []) if s != "literal"]
+    return {"term": key, "senses": senses}
 
 
 @router.get("/similarity")

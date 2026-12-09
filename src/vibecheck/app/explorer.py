@@ -99,7 +99,7 @@ def summary(index: SearchIndex) -> dict:
     """Headline counts for the Explore page."""
     labels = index.sentences["label"].value_counts()
     groups = index.places["group"].value_counts()
-    senses = [source for senses in index.lexicon.values() for _, source in senses]
+    senses = [source for senses in index.lexicon.values() for _, source in senses if source != "literal"]
     return {
         "places": len(index.places),
         "sentences": len(index.sentences),

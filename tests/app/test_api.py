@@ -1,7 +1,10 @@
+import dataclasses
+
 import pytest
 from fastapi.testclient import TestClient
 
 from vibecheck.app.api import EXAMPLES, create_app
+from vibecheck.testing import fake_index
 
 
 @pytest.fixture
@@ -68,3 +71,14 @@ def test_explore_places_has_a_point_per_place(client):
 
 def test_home_page_is_served(client):
     assert "VibeCheck" in client.get("/").text
+
+
+def test_plain_senses_are_not_shown_as_slang(tmp_path):
+    # The lexicon keeps plain senses of everyday words ("lit" = "Illuminated.") for search to weigh, never to show.
+    world = dataclasses.replace(fake_index(), lexicon={"lit": [("Fun.", "wiktionary"), ("Illuminated.", "literal")]})
+    client = TestClient(create_app(world, cache_dir=tmp_path))
+    assert client.get("/api/slang", params={"term": "lit"}).json()["senses"] == [
+        {"meaning": "Fun.", "source": "wiktionary"}
+    ]
+    summary = client.get("/api/explore/summary").json()
+    assert summary["slang_senses"] == 1 and summary["slang_sources"] == {"wiktionary": 1}
