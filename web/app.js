@@ -65,7 +65,7 @@ function evidenceHTML(e) {
     const r = e.review.text, at = r.indexOf(e.text);
     const body = at < 0 ? markWords(r, e.matched)
       : `${esc(r.slice(0, at))}<mark class="picked">${markWords(e.text, e.matched)}</mark>${esc(r.slice(at + e.text.length))}`;
-    full = `<details class="full-review"><summary>Full review · ${STAR} ${e.review.rating.toFixed(0)}</summary><p>${body}</p></details>`;
+    full = `<details class="full-review"><summary>Full review (${e.review.rating.toFixed(0)}★)</summary><p>${body}</p></details>`;
   }
   return `<li><q>${markWords(e.text, e.matched)}</q>${why}${full}</li>`;
 }
