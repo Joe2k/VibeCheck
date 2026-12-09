@@ -7,6 +7,7 @@ import pandas as pd
 from sklearn.metrics import cohen_kappa_score
 
 from vibecheck.config import BOOTSTRAP_N, RELEVANT_GRADE, SPLIT_SEED
+from vibecheck.search.hybrid import search
 from vibecheck.search.index import SearchIndex
 
 RUN_COLUMNS = ["query_id", "system", "rank", "gmap_id", "score"]
@@ -18,13 +19,19 @@ LABEL_COLUMNS = ["query_id", "gmap_id", "labeler", "grade"]
 
 
 def run_systems(index: SearchIndex, test_set: pd.DataFrame, systems: list[str]) -> pd.DataFrame:
-    """One row per (query, system, result); rank starts at 1. Stub until Task 8."""
-    return pd.DataFrame(columns=RUN_COLUMNS)
+    """One row per (query, system, result); rank starts at 1. Searches the query text, not the gloss."""
+    rows = [
+        (query_id, system, rank, result.gmap_id, result.score)
+        for query_id, text in zip(test_set["query_id"], test_set["text"], strict=True)
+        for system in systems
+        for rank, result in enumerate(search(index, text, system), start=1)
+    ]
+    return pd.DataFrame(rows, columns=RUN_COLUMNS)
 
 
 def pool_pairs(runs: pd.DataFrame) -> pd.DataFrame:
-    """Unique (query_id, gmap_id) pairs across all systems. Stub until Task 8."""
-    return pd.DataFrame(columns=["query_id", "gmap_id"])
+    """Unique (query_id, gmap_id) pairs across all systems."""
+    return runs[["query_id", "gmap_id"]].drop_duplicates().reset_index(drop=True)
 
 
 # --- Scores (Task 9) ---
