@@ -24,7 +24,7 @@ WORD = re.compile(r"[a-z]+")
 CONTRACTION = re.compile(r"[a-z]+['\u2019][a-z]+")  # "he's", "I'd": spaCy lemmas "s", "d"
 UNIT = re.compile(r"[a-z]+(?:'+[a-z]+)*")  # one words() word as typed: "that's" -> "thats"
 VERB_SENSE = re.compile(r"to\s+(?!(?:a|an|the)\b)", re.IGNORECASE)  # "To eat.", not "To a great degree."
-PERSON_SENSE = re.compile(r"(?:an?\s+(?:\w+\s+)?person|someone|somebody|one\s+(?:who|that))\b", re.IGNORECASE)
+PERSON_SENSE = re.compile(r"(?:an?\s+(?:\w+\s+)?person|someone|somebody|one,?\s+(?:who|whose|that))\b", re.IGNORECASE)
 NEGATION = re.compile(r"\b(?:without|not|rather than|except)\b", re.IGNORECASE)
 
 

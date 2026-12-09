@@ -184,7 +184,10 @@ def test_only_person_and_verb_senses_are_filtered(sense):
     assert _fits(sense, "ADJ", True)
 
 
-@pytest.mark.parametrize("sense", ["A person who acts fancy.", "Someone who brags.", "One who brags.", "To eat."])
+@pytest.mark.parametrize(
+    "sense",
+    ["A person who acts fancy.", "Someone who brags.", "One who brags.", "One whose job is to brag.", "To eat."],
+)
 def test_person_and_verb_senses_need_the_right_part_of_speech(sense):
     assert not _fits(sense, "ADJ", True)
 
