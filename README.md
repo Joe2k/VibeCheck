@@ -62,6 +62,31 @@ Or `uv run jupyter lab` and step through the notebooks.
 | 03_tag_queries | plain vs. slang test queries scored against Google's tags |
 | 04_features | lemmas, embeddings, KeyBERT phrases, sentiment on 3 places |
 
+## Web app
+
+Search plus a page to explore the data (vibe map, sentiment, slang dictionary, scores). Needs the
+index files in `data/processed/` (from Drive or `uv run poe index`).
+
+```bash
+uv run poe web                      # http://localhost:8000 (takes ~1 min to load the index)
+VIBECHECK_FAKE=1 uv run poe web     # instant, on the 6-place test world, for UI work
+```
+
+S5 isn't live on the site: it calls a paid LLM on every search.
+
+**Deploy (Fly.io, about $2 to $3 for 3 days).** From the repo root, with `data/processed/` and
+`data/eval/` filled in:
+
+```bash
+fly launch --copy-config --no-deploy   # pick a unique app name if vibecheck-sf is taken
+fly deploy                             # uploads ~1 GB, builds remotely, about 10 min
+fly scale count 1 && fly machine update --yes $(fly machine list -q) --autostop=off   # demo day: no cold starts
+fly apps destroy <app>                 # when you're done, so billing stops
+```
+
+**Custom domain.** The GitHub Student Pack gives a free `.me` for a year on Namecheap. Then
+`fly certs add yourname.me`, add the A and AAAA records it prints at Namecheap, and wait a few minutes.
+
 ## Data
 
 - [Google Local 2021](https://mcauleylab.ucsd.edu/public_datasets/gdrive/googlelocal/) (UCSD McAuley Lab).
@@ -93,7 +118,8 @@ src/vibecheck/
   search/        index.py, keyword.py (BM25), semantic.py, hybrid.py (search()), systems.py (S1-S6), rerank.py (S6)
   features/      embeddings.py, sentiment.py, vibe_tags.py
   evaluation/    tag_queries.py, test_set.py, judge.py (LLM grader), metrics.py
-  app/           demo.py (Streamlit)
+  app/           view.py (demo_view), api.py (web app API), explorer.py, demo.py (Streamlit)
+web/             the web app: index.html, style.css, app.js (no build step)
   plots.py       chart style
   report.py      writes reports/numbers.md
 notebooks/       00-04 (they call src/, never define functions)

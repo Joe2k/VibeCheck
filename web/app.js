@@ -74,7 +74,7 @@ function cardHTML(c, terms) {
 
 function ensureResultsMap() {
   if (resultsMap || !window.L) return;
-  resultsMap = L.map("results-map", { zoomControl: true, scrollWheelZoom: false }).setView(SF, 12);
+  resultsMap = L.map("results-map", { zoomControl: true, scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false }).setView(SF, 12);
   L.tileLayer(TILES, { attribution: TILE_ATTR, maxZoom: 16 }).addTo(resultsMap);
   pinLayer = L.layerGroup().addTo(resultsMap);
 }
@@ -237,7 +237,7 @@ const explore = {
   },
   sfMapInit(points) {
     if (!window.L) return;
-    const map = L.map("sf-map", { preferCanvas: true, scrollWheelZoom: false }).setView(SF, 12);
+    const map = L.map("sf-map", { preferCanvas: true, scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false }).setView(SF, 12);
     L.tileLayer(TILES, { attribution: TILE_ATTR, maxZoom: 16 }).addTo(map);
     this.sfMap = map;
     const layer = L.layerGroup().addTo(map);
