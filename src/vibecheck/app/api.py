@@ -39,16 +39,12 @@ from vibecheck.search.systems import SYSTEMS
 from vibecheck.slang.expand import expanded_text
 
 # Searches where the slang step picks the right meaning and both S4 and S6 return good places (checked by hand):
-# vibe, looks, mood and style first, then food. Test searches among them score nDCG@10 0.91 to 1.00.
+# vibe, looks and style, then food. Test searches among them score nDCG@10 0.91 to 1.00.
 EXAMPLES = (
     "vibey places to eat",
     "instagrammable cafe",
-    "chill cafe",
     "swanky bar",
     "dumplings that go crazy",
-    "brunch spots that slap",
-    "late night munchies",
-    "goated tacos",
 )
 LIVE_SYSTEMS = tuple(s for s in SYSTEMS if s != "S5")  # S5 calls a paid LLM on every search
 SYSTEM_NAMES = {
