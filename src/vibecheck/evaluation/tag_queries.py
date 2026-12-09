@@ -13,21 +13,32 @@ from spacy.lang.en.stop_words import STOP_WORDS
 # Add more queries here. group limits results to one place type (None = all).
 TAG_QUERIES = [
     {"misc_key": "Atmosphere", "tag": "Cozy", "group": "cafe",
-     "plain": "cozy cafe with comfortable seating", "slang": "comfy lowkey cafe to chill"},
+     "plain": "cozy cafe with comfortable seating", "slang": "comfy lowkey cafe to chill",
+     "plain_gloss": "a cozy, comfortable cafe to relax in", "slang_gloss": "a cozy, comfortable cafe to relax in"},
     {"misc_key": "Atmosphere", "tag": "Romantic", "group": "restaurant",
-     "plain": "romantic restaurant for a date night", "slang": "restaurant to impress bae"},
+     "plain": "romantic restaurant for a date night", "slang": "restaurant to impress bae",
+     "plain_gloss": "a romantic restaurant for a date", "slang_gloss": "a romantic restaurant for a date"},
     {"misc_key": "Atmosphere", "tag": "Upscale", "group": "restaurant",
-     "plain": "upscale fancy elegant restaurant", "slang": "boujee restaurant to flex"},
+     "plain": "upscale fancy elegant restaurant", "slang": "boujee restaurant to flex",
+     "plain_gloss": "an upscale, fancy restaurant", "slang_gloss": "an upscale, fancy restaurant"},
     {"misc_key": "Atmosphere", "tag": "Historic", "group": None,
-     "plain": "historic old place with a long history", "slang": "og old school spot"},
+     "plain": "historic old place with a long history", "slang": "og old school spot",
+     "plain_gloss": "an old place with a long history", "slang_gloss": "an old place with a long history"},
     {"misc_key": "Atmosphere", "tag": "Trending", "group": None,
-     "plain": "trendy popular new bar", "slang": "poppin bar everyone is hyped about"},
+     "plain": "trendy popular new spot", "slang": "poppin spot everyone is hyped about",
+     "plain_gloss": "a popular new place that everyone is excited about",
+     "slang_gloss": "a popular new place that everyone is excited about"},
     {"misc_key": "Popular for", "tag": "Good for working on laptop", "group": "cafe",
-     "plain": "quiet cafe to work on my laptop with wifi", "slang": "cafe to grind on homework"},
+     "plain": "quiet cafe to work on my laptop with wifi", "slang": "cafe to grind on homework",
+     "plain_gloss": "a quiet cafe with wifi where I can study or work on a laptop",
+     "slang_gloss": "a quiet cafe with wifi where I can study or work on a laptop"},
     {"misc_key": "Crowd", "tag": "College students", "group": None,
-     "plain": "cheap place popular with college students", "slang": "spot for broke college kids"},
+     "plain": "place popular with college students", "slang": "spot where all the college kids hang",
+     "plain_gloss": "a place popular with college students", "slang_gloss": "a place popular with college students"},
     {"misc_key": "Crowd", "tag": "Groups", "group": "restaurant",
-     "plain": "restaurant good for large groups of friends", "slang": "restaurant for the whole squad"},
+     "plain": "restaurant good for large groups of friends", "slang": "restaurant for the whole squad",
+     "plain_gloss": "a restaurant that suits a large group of friends",
+     "slang_gloss": "a restaurant that suits a large group of friends"},
 ]  # fmt: skip
 
 
@@ -85,5 +96,6 @@ def run_queries(places: pd.DataFrame, reviews: pd.DataFrame, queries: list[dict]
 
 
 def tag_test_queries() -> pd.DataFrame:
-    """The tag queries as test searches: text, gloss, kind, source="tag". Stub until Task 7."""
-    return pd.DataFrame(columns=["text", "gloss", "kind", "source"])
+    """The tag queries as test searches: 8 plain then 8 slang (text, gloss, kind, source="tag")."""
+    rows = [(q[kind], q[f"{kind}_gloss"], kind, "tag") for kind in ("plain", "slang") for q in TAG_QUERIES]
+    return pd.DataFrame(rows, columns=["text", "gloss", "kind", "source"])
