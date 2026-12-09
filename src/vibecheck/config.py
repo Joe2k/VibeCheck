@@ -127,3 +127,12 @@ RELEVANT_GRADE = 2
 BOOTSTRAP_N = 10_000
 KAPPA_FLOOR = 0.4
 JUDGE_BATCH = 10
+GRADER_PROMPT = (
+    "Someone searched for a cafe, restaurant or bar in San Francisco.\n"
+    "Search: {text}\nWhat they want: {gloss}\n\n"
+    "Grade how well each place below fits what they want, using what its reviews say:\n"
+    "0 = not a fit, 1 = a weak fit, 2 = a good fit, 3 = a great fit.\n\n"
+    "{cards}\n\n"
+    "Reply with one line per place, in order: <number>: <grade>"
+)
+GRADER_RETRY = "Answer with digits only."
