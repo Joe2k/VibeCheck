@@ -153,3 +153,16 @@ def test_review_context_outweighs_the_anchor(monkeypatch):
     enc = SpellingEncoder()
     assert choose_sense(enc, "dimly lit bar", senses) == senses[0]
     assert choose_sense(enc, "dimly lit bar", senses, enc.encode(["dim lamps", "dim lamps here"])) == senses[1]
+
+
+def test_senses_must_fit_how_the_query_uses_the_word():
+    # Right before a noun the word describes it: no "To ..." or "A person who ..." senses.
+    boujee = {"boujee": [("A person who acts fancy.", "wiktionary"), ("Fancy and upscale.", "wiktionary")]}
+    assert expand(boujee, None, "boujee brunch").hits[0].meaning == "Fancy and upscale."
+    lit = {"lit": [("To set on fire.", "literal"), ("Exciting and lively.", "wiktionary")]}
+    assert expand(lit, None, "lit bars", frozenset({"lit"})).hits[0].meaning == "Exciting and lively."
+    # Used as a verb, verb senses are fine.
+    slap = {"slap": [("To be excellent.", "wiktionary"), ("A blow.", "literal")]}
+    assert expand(slap, None, "brunch spots that slap", frozenset({"slap"})).hits[0].meaning == "To be excellent."
+    # If no sense fits, all of them stay in the running.
+    assert expand({"grub": [("To dig.", "wiktionary")]}, None, "grub spots").hits[0].meaning == "To dig."

@@ -6,6 +6,7 @@ from string import ascii_lowercase
 
 import numpy as np
 from spacy.lang.en.stop_words import STOP_WORDS
+from spacy.tokens import Doc
 from wordfreq import zipf_frequency
 
 from vibecheck.config import (
@@ -17,11 +18,13 @@ from vibecheck.config import (
     SENSE_ANCHOR,
     SENSE_ANCHOR_WEIGHT,
 )
-from vibecheck.data.sentences import lemmatize
+from vibecheck.data.sentences import lemmatize, load_nlp
 from vibecheck.schema import Encoder, Expansion, SlangHit, SlangLexicon
 
 WORD = re.compile(r"[a-z]+")
 CONTRACTION = re.compile(r"[a-z]+['\u2019][a-z]+")  # "he's", "I'd": spaCy lemmas "s", "d"
+VERB_SENSE = re.compile(r"to\s", re.IGNORECASE)  # "To begin cooking an order."
+PERSON_SENSE = re.compile(r"(?:an?\s+(?:\w+\s+)?(?:person|one)|someone|somebody|one)\b", re.IGNORECASE)
 NEGATION = re.compile(r"\b(?:without|not|rather than|except)\b", re.IGNORECASE)
 
 
@@ -89,8 +92,9 @@ def _match(lexicon: SlangLexicon, word: str, lemma: str, common: frozenset[str])
     return near[0] if near else None
 
 
-def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> list[str]:
-    """Lexicon terms in the query, two-word phrases first (by spelling or base form), in query order."""
+def _spans(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> tuple[list[str], list[tuple[str, int]]]:
+    """The query's words, and (term, index of its last word) for each lexicon term in it, two-word phrases first
+    (by spelling or base form), in query order."""
     tokens = words(query)
     contractions = set(words(" ".join(CONTRACTION.findall(query.lower()))))
     lemmas = [lemma or token for token, lemma in zip(tokens, lemmatize(tokens), strict=True)] if tokens else []
@@ -99,14 +103,40 @@ def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> lis
         pairs = dict.fromkeys([" ".join(tokens[i : i + 2]), " ".join(lemmas[i : i + 2])])
         phrase = next((p for p in pairs if p.count(" ") == 1 and _usable(lexicon, p, common)), None)
         if phrase and not any(w in STOP_WORDS for w in tokens[i : i + 2]):
-            found.append(phrase)
+            found.append((phrase, i + 1))
             i += 2
             continue
         term = None if _skip(tokens[i], lemmas[i], contractions) else _match(lexicon, tokens[i], lemmas[i], common)
         if term:
-            found.append(term)
+            found.append((term, i))
         i += 1
-    return list(dict.fromkeys(found))
+    return tokens, found
+
+
+def spot_slang(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> list[str]:
+    """Lexicon terms in the query, two-word phrases first (by spelling or base form), in query order."""
+    return list(dict.fromkeys(term for term, _ in _spans(lexicon, query, common)[1]))
+
+
+def _tags(tokens: list[str]) -> list[str]:
+    """spaCy's part of speech for each word, one tag per word."""
+    if not tokens:
+        return []
+    nlp = load_nlp()
+    doc = Doc(nlp.vocab, words=tokens)
+    for _, pipe in nlp.pipeline:
+        doc = pipe(doc)
+    return [t.pos_ for t in doc]
+
+
+def _fits(sense: str, pos: str, before_noun: bool) -> bool:
+    """Whether a sense fits how the query uses the word. Right before a noun ("boujee brunch", "lit bars") the word
+    describes it, so "To ..." and "A person who ..." senses don't fit; verb senses need the word used as a verb."""
+    if VERB_SENSE.match(sense):
+        return pos == "VERB" and not before_noun
+    if PERSON_SENSE.match(sense):
+        return pos in ("NOUN", "PROPN") and not before_noun
+    return True
 
 
 def choose_sense(
@@ -143,12 +173,20 @@ def expand(
     """Append the plain words of each slang term's chosen sense to the query.
 
     `contexts(term)` gives unit vectors of review sentences that use the term, closest to the query. A term whose
-    chosen sense is a plain one ("dimly lit") or adds no new word ("trendy" = "A trendy person.") isn't a hit.
+    chosen sense is a plain one ("dimly lit") or adds no new word ("trendy" = "A trendy person.") isn't a hit. Only
+    senses that fit the word's part of speech in the query compete (see _fits).
     """
     have = set(lemmatize([query])[0].split()) | set(words(query))
-    hits = []
-    for term in spot_slang(lexicon, query, common):
-        sense, source = choose_sense(encoder, query, lexicon[term], contexts(term) if contexts else None)
+    tokens, spans = _spans(lexicon, query, common)
+    tags = _tags(tokens)
+    hits, seen = [], set()
+    for term, last in spans:
+        if term in seen:
+            continue
+        seen.add(term)
+        before_noun = last + 1 < len(tags) and tags[last + 1] in ("NOUN", "PROPN")
+        senses = [s for s in lexicon[term] if _fits(s[0], tags[last], before_noun)] or lexicon[term]
+        sense, source = choose_sense(encoder, query, senses, contexts(term) if contexts else None)
         if source != "literal" and set(plain_words(sense)) - have:
             hits.append(SlangHit(term, sense, source))
     hits = tuple(hits)
