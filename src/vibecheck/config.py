@@ -99,6 +99,16 @@ MODELS = {
     "encoder": "sentence-transformers/all-mpnet-base-v2",
     "sentiment": "cardiffnlp/twitter-roberta-base-sentiment-latest",
 }
+DRAFT_PROMPT = (
+    "Write {per_batch} different searches someone might type to find cafes, restaurants or bars in San Francisco "
+    "(batch {i} of {n_batches}). Mix the kinds: about 4 slang (written the way young people talk online), "
+    "3 plain (everyday English, no slang) and 3 mixed (slang and plain words together). Vary the vibe, food, "
+    "price and occasion, and keep each search short. Don't name the city, a neighborhood, a landmark or a time "
+    "(the search only covers San Francisco and can't filter by area or opening hours). For each, give a gloss: "
+    "what the person wants, in plain "
+    "English. Reply with JSON lines only, one per search: "
+    '{{"text": "...", "gloss": "...", "kind": "slang" | "plain" | "mixed"}}'
+)
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 LLM_TIMEOUT_S = 60
 SPACY_MODEL = "en_core_web_sm"
