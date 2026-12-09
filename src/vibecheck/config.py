@@ -99,6 +99,11 @@ MODELS = {
     "encoder": "sentence-transformers/all-mpnet-base-v2",
     "sentiment": "cardiffnlp/twitter-roberta-base-sentiment-latest",
 }
+# The issue's prompt + the last sentence: without it the model padded 6/13 searches with "cafes, restaurants, or bars".
+REWRITE_PROMPT = (
+    "Rewrite this search for cafes, restaurants or bars in plain English. Reply with the rewritten search only. "
+    "Keep it short, and don't add a place type the search doesn't name."
+)
 DRAFT_PROMPT = (
     "Write {per_batch} different searches someone might type to find cafes, restaurants or bars in San Francisco "
     "(batch {i} of {n_batches}). Mix the kinds: about 4 slang (written the way young people talk online), "
