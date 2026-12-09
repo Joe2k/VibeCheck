@@ -6,6 +6,7 @@ import pytest
 from vibecheck.schema import SlangHit
 from vibecheck.search.hybrid import candidate_mask, place_scores, review_contexts, rrf_merge, search
 from vibecheck.search.semantic import semantic_search
+from vibecheck.slang import expand as expand_module
 
 
 def test_mask_keeps_type_and_drops_negatives(index):
@@ -106,7 +107,8 @@ def test_review_contexts_are_the_sentences_using_the_word_closest_to_the_query(i
     assert review_contexts(index, "zzzz", "delicious tacos") is None
 
 
-def test_s4_weighs_an_everyday_word_by_review_context(index):
+def test_s4_weighs_an_everyday_word_by_review_context(index, monkeypatch):
+    monkeypatch.setattr(expand_module, "MIN_CONTEXTS", 1)  # the fake world has only a few reviews per word
     # The fake encoder knows few concepts, so the plain sense is one it can place: makeup.
     lexicon = {"packed": [("Popular and lively.", "wiktionary"), ("Covered in makeup.", "literal")]}
     world = dataclasses.replace(index, lexicon=lexicon, common_words=index.common_words | {"packed"})

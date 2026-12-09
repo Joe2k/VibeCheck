@@ -12,6 +12,7 @@ from vibecheck.config import (
     CATEGORY_KEYWORDS,
     FILLER_WORDS,
     FUZZY_MIN_LEN,
+    MIN_CONTEXTS,
     PLAIN_WORDS_KEPT,
     REAL_WORD_ZIPF,
     SENSE_ANCHOR,
@@ -22,6 +23,8 @@ from vibecheck.schema import Encoder, Expansion, SlangHit, SlangLexicon
 
 WORD = re.compile(r"[a-z]+")
 CONTRACTION = re.compile(r"[a-z]+['\u2019][a-z]+")  # "he's", "I'd": spaCy lemmas "s", "d"
+# Articles, "and"/"or" and prepositions: a phrase with one of these is never slang ("a bomb", "coffee and", "go on").
+LINKING_WORDS = {"a", "an", "the", "and", "or", "but", "of", "on", "in", "at", "to", "for", "with", "by", "from", "up"}
 UNIT = re.compile(r"[a-z]+(?:'+[a-z]+)*")  # one words() word as typed: "that's" -> "thats"
 VERB_SENSE = re.compile(r"to\s+(?!(?:a|an|the)\b)", re.IGNORECASE)  # "To eat.", not "To a great degree."
 PERSON_SENSE = re.compile(r"(?:an?\s+(?:\w+\s+)?person|someone|somebody|one,?\s+(?:who|whose|that))\b", re.IGNORECASE)
@@ -68,6 +71,20 @@ def _usable(lexicon: SlangLexicon, term: str, common: frozenset[str]) -> bool:
     return bool(senses) and (term not in common or any(source == "literal" for _, source in senses))
 
 
+def _curated(lexicon: SlangLexicon, term: str) -> bool:
+    return any(source == "wiktionary" for _, source in lexicon.get(term, ()))
+
+
+def _phrase_ok(lexicon: SlangLexicon, phrase: str, pair: list[str]) -> bool:
+    """A two-word term counts if neither word is a stopword, or if it has a Wiktionary slang sense, one word is
+    a real word and the stopword isn't a little linking word: "go crazy" and "go hard" yes; "go on", "a bomb",
+    "coffee and" no."""
+    stops = [w for w in pair if w in STOP_WORDS]
+    if not stops:
+        return True
+    return _curated(lexicon, phrase) and len(stops) == 1 and stops[0] not in LINKING_WORDS
+
+
 def _edits1(word: str) -> set[str]:
     """Every string one insertion, deletion or substitution away from `word`."""
     splits = [(word[:i], word[i:]) for i in range(len(word) + 1)]
@@ -83,7 +100,7 @@ def _match(lexicon: SlangLexicon, word: str, lemma: str, common: frozenset[str])
     word, the nearest term within edit distance 1 ("boujie" -> "boujee", never "hangouts" or "birria")."""
     forms = [word, lemma] + ([word + "g"] if word.endswith("in") else [])
     found = [f for f in dict.fromkeys(forms) if _usable(lexicon, f, common)]
-    curated = [f for f in found if any(source == "wiktionary" for _, source in lexicon[f])]
+    curated = [f for f in found if _curated(lexicon, f)]
     if found:
         return (curated or found)[0]
     real = max(zipf_frequency(word, "en"), zipf_frequency(lemma, "en")) >= REAL_WORD_ZIPF
@@ -103,7 +120,7 @@ def _spans(lexicon: SlangLexicon, query: str, common: frozenset[str]) -> tuple[l
     while i < len(tokens):
         pairs = dict.fromkeys([" ".join(tokens[i : i + 2]), " ".join(lemmas[i : i + 2])])
         phrase = next((p for p in pairs if p.count(" ") == 1 and _usable(lexicon, p, common)), None)
-        if phrase and not any(w in STOP_WORDS for w in tokens[i : i + 2]):
+        if phrase and _phrase_ok(lexicon, phrase, tokens[i : i + 2]):
             found.append((phrase, i + 1))
             i += 2
             continue
@@ -150,7 +167,7 @@ def choose_sense(
         return senses[0]
     vecs = encoder.encode([SENSE_ANCHOR] + [sense for sense, _ in senses], normalize_embeddings=True)
     scores = vecs[1:] @ vecs[0]
-    if contexts is not None and len(contexts):
+    if contexts is not None and len(contexts) >= MIN_CONTEXTS:
         scores = SENSE_ANCHOR_WEIGHT * scores + (vecs[1:] @ np.asarray(contexts, dtype=np.float32).T).mean(axis=1)
     return senses[int(np.argmax(scores))]
 
@@ -187,7 +204,8 @@ def expand(
             continue
         seen.add(term)
         before_noun = last + 1 < len(tags) and tags[last + 1] in ("NOUN", "PROPN")
-        senses = [s for s in lexicon[term] if _fits(s[0], tags[last], before_noun)] or lexicon[term]
+        head = tags[last - term.count(" ")]  # a phrase's first word: "go" in "go hard" is the verb
+        senses = [s for s in lexicon[term] if _fits(s[0], head, before_noun)] or lexicon[term]
         sense, source = choose_sense(encoder, query, senses, contexts(term, rest) if contexts else None)
         if source != "literal" and set(plain_words(sense)) - have:
             hits.append(SlangHit(term, sense, source))

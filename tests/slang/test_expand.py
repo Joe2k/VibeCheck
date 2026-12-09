@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from vibecheck.config import MIN_CONTEXTS
 from vibecheck.schema import Expansion, SlangHit
 from vibecheck.slang import expand as expand_module
 from vibecheck.slang.expand import _fits, choose_sense, expand, plain_words, spot_slang
@@ -92,11 +93,11 @@ EVERYDAY = {"lit": [("Exciting and lively.", "wiktionary"), ("Illuminated.", "li
 
 
 def test_everyday_word_gets_its_slang_sense_only_when_review_context_fits(encoder):
-    lively = encoder.encode(["Lively crowd on Fridays."])
+    lively = encoder.encode(["Lively crowd on Fridays."] * MIN_CONTEXTS)
     assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term, rest: lively).hits == (
         SlangHit("lit", "Exciting and lively.", "wiktionary"),
     )
-    plain = encoder.encode(["Illuminated."])
+    plain = encoder.encode(["Illuminated."] * MIN_CONTEXTS)
     assert expand(EVERYDAY, encoder, "lit bars", frozenset({"lit"}), lambda term, rest: plain).hits == ()
 
 
@@ -152,7 +153,30 @@ def test_review_context_outweighs_the_anchor(monkeypatch):
     monkeypatch.setattr(expand_module, "SENSE_ANCHOR", "food fun")
     enc = SpellingEncoder()
     assert choose_sense(enc, "dimly lit bar", senses) == senses[0]
-    assert choose_sense(enc, "dimly lit bar", senses, enc.encode(["dim lamps", "dim lamps here"])) == senses[1]
+    assert choose_sense(enc, "dimly lit bar", senses, enc.encode(["dim lamps", "dim lamps here"] * 10)) == senses[1]
+
+
+def test_a_few_review_sentences_do_not_vote(monkeypatch):
+    # "go crazy" is in 12 reviews, nearly all meaning "go mad": too few to outvote the dictionary.
+    senses = [("Food and fun.", "wiktionary"), ("Dim lamps.", "literal")]
+    monkeypatch.setattr(expand_module, "SENSE_ANCHOR", "food fun")
+    enc = SpellingEncoder()
+    assert choose_sense(enc, "dimly lit bar", senses, enc.encode(["dim lamps"] * (MIN_CONTEXTS - 1))) == senses[0]
+
+
+def test_slang_phrases_may_hold_a_stopword_only_with_a_wiktionary_slang_sense():
+    excellent = [("To be excellent.", "wiktionary")]
+    assert spot_slang({"go crazy": excellent}, "dumplings that go crazy", frozenset()) == ["go crazy"]
+    assert spot_slang({"go out": [("To party.", "urban_dictionary")]}, "place to go out", frozenset()) == []
+    # Linking words never make a phrase: "a bomb view", "go on a date".
+    assert spot_slang({"a bomb": excellent}, "a bomb view", frozenset()) == []
+    assert spot_slang({"go on": excellent}, "somewhere to go on a date", frozenset()) == []
+
+
+def test_a_phrase_is_tagged_by_its_first_word():
+    # "go hard": "go" is the verb, so the verb sense fits even though "hard" isn't one.
+    go_hard = {"go hard": [("To be excellent.", "wiktionary"), ("Used other than figuratively.", "literal")]}
+    assert expand(go_hard, None, "tacos that go hard").hits[0].meaning == "To be excellent."
 
 
 def test_senses_must_fit_how_the_query_uses_the_word():

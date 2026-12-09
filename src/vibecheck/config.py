@@ -155,6 +155,8 @@ FUZZY_MIN_LEN = 5  # query words this long may match slang within edit distance 
 # boujie 0, goated 1.1. Without it "hangouts" became "handouts" and "brunches" became "bruncles".
 REAL_WORD_ZIPF = 2.5
 SENSE_ANCHOR_WEIGHT = 0.25  # with review contexts, the anchor only breaks near-ties: the contexts know the usage
+# Fewer review sentences than this use the word: too few to vote, mostly other uses ("go crazy" = go mad, 12).
+MIN_CONTEXTS = 20
 CONTEXT_SENTENCES = 30  # review sentences using a slang word, closest to the search, that vote on its sense
 FILLER_WORDS = {"person", "people", "someone", "something", "use", "describe", "term", "slang"}  # lemmas
 COMMON_SHARE = 1e-4  # a word in more than this share of review sentences is not slang
