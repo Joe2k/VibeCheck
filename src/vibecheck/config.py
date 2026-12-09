@@ -118,6 +118,15 @@ UD_DEFS_PER_TERM = 3
 PLAIN_WORDS_KEPT = 5
 FILLER_WORDS = {"person", "people", "someone", "something", "use", "describe", "term", "slang"}  # lemmas
 COMMON_SHARE = 1e-4  # a word in more than this share of review sentences is not slang
+# A word at least this frequent in general English (wordfreq Zipf scale) is an everyday word, not slang:
+# homework 4.1, gym 4.4 vs goated 1.1, boujee 1.5, slaps 3.2, grind 3.9.
+EVERYDAY_ZIPF = 4.0
+# Dictionary senses containing these words are dropped (Wiktionary's "homework" = sexual intercourse, UD jokes).
+SENSE_BLOCK_WORDS = {
+    "anal", "ass", "bitch", "cock", "cum", "dick", "erection", "fuck", "fucked", "fucking", "genitals", "horny",
+    "intercourse", "masturbate", "masturbation", "orgasm", "penis", "porn", "pussy", "rape", "raping", "sex",
+    "sexual", "sexually", "shit", "slut", "tits", "boobs", "vagina", "whore",
+}  # fmt: skip
 
 # --- Evaluation ---
 
