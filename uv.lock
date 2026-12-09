@@ -2865,7 +2865,6 @@ dependencies = [
     { name = "pandas" },
     { name = "pyarrow" },
     { name = "python-dotenv" },
-    { name = "rank-bm25" },
     { name = "scikit-learn" },
     { name = "sentence-transformers" },
     { name = "spacy" },
@@ -2882,6 +2881,7 @@ dev = [
     { name = "nbconvert" },
     { name = "poethepoet" },
     { name = "pytest" },
+    { name = "rank-bm25" },
     { name = "ruff" },
 ]
 
@@ -2896,7 +2896,6 @@ requires-dist = [
     { name = "pandas", specifier = ">=3.1.0" },
     { name = "pyarrow", specifier = ">=26.0.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "rank-bm25", specifier = ">=0.2.2" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "sentence-transformers", specifier = ">=6.2.0" },
     { name = "spacy", specifier = ">=3.8.18" },
@@ -2913,6 +2912,7 @@ dev = [
     { name = "nbconvert", specifier = ">=7.17.2" },
     { name = "poethepoet", specifier = ">=0.29.0" },
     { name = "pytest", specifier = ">=9.2.0" },
+    { name = "rank-bm25", specifier = ">=0.2.2" },
     { name = "ruff", specifier = ">=0.17.3" },
 ]
 
