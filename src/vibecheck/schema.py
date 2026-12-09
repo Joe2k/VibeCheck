@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from typing import Any, Literal
 
-# term -> [(sense, source), ...]; source is "wiktionary" or "urban_dictionary".
+# term -> [(sense, source), ...]; source is "wiktionary", "urban_dictionary", or "literal" for a plain sense of an
+# everyday word ("lit" = "Illuminated.") that expand() weighs against its slang senses but never adds.
 SlangLexicon = dict[str, list[tuple[str, str]]]
 # A SentenceTransformer, or FakeEncoder in tests: .encode(texts, normalize_embeddings=True) -> np.ndarray.
 Encoder = Any

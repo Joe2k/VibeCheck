@@ -48,8 +48,12 @@ EXCLUDE_KEYWORDS = ["supply", "supplier", "wholesaler", "equipment", "repair", "
 WIKTIONARY_URL = "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz"
 RAW_WIKTIONARY_PATH = RAW_DIR / "kaikki-English.jsonl.gz"
 WIKTIONARY_SLANG_PATH = PROCESSED_DIR / "wiktionary_slang.parquet"
+# Every sense (slang or not) of each term with a slang sense: expand() needs "Illuminated." to tell "dimly lit"
+# from "lit bars".
+WIKTIONARY_SENSES_PATH = PROCESSED_DIR / "wiktionary_senses.parquet"  # term, pos, gloss, slang
 SLANG_TAGS = {"slang", "informal", "colloquial"}
 BLOCK_TAGS = {"offensive", "vulgar", "ethnic", "slur"}  # not "derogatory": that would drop "bougie"
+OLD_SENSE_TAGS = {"dated", "obsolete", "archaic", "historical", "rare"}  # senses nobody means in a search today
 
 # --- Urban Dictionary (slang/dictionaries.py) ---
 
@@ -76,7 +80,9 @@ SENTENCES_PATH = PROCESSED_DIR / "sentences.parquet"  # sentence_id, gmap_id, te
 BM25_PATH = PROCESSED_DIR / "bm25_index.pkl"
 EMBEDDINGS_PATH = PROCESSED_DIR / "embeddings.npy"  # float16, row i = sentence_id i
 SENTIMENT_PATH = PROCESSED_DIR / "sentence_sentiment.parquet"  # sentence_id, label
-SLANG_SENSES_PATH = PROCESSED_DIR / "slang_senses.parquet"  # term, sense, source
+SLANG_SENSES_PATH = (
+    PROCESSED_DIR / "slang_senses.parquet"
+)  # term, sense, source (wiktionary, urban_dictionary, literal)
 COMMON_WORDS_PATH = PROCESSED_DIR / "common_words.txt"  # one word per line
 VIBE_TAGS_PATH = PROCESSED_DIR / "vibe_tags.parquet"  # gmap_id, phrases
 
@@ -145,6 +151,13 @@ PLAIN_WORDS_KEPT = 5
 # ("slaps" -> slap bass, "goated" -> Pontiac GTO): 6/13 right senses vs 11/13 on 13 practice slang words.
 SENSE_ANCHOR = "a review of a restaurant, cafe or bar: the food, drinks, service, atmosphere, price and crowd"
 FUZZY_MIN_LEN = 5  # query words this long may match slang within edit distance 1 ("boujie" -> "boujee")
+# ...unless the word (or its base form) is this frequent in English (wordfreq Zipf): hangouts 2.7, boozy 2.5 vs
+# boujie 0, goated 1.1. Without it "hangouts" became "handouts" and "brunches" became "bruncles".
+REAL_WORD_ZIPF = 2.5
+SENSE_ANCHOR_WEIGHT = 0.25  # with review contexts, the anchor only breaks near-ties: the contexts know the usage
+# Fewer review sentences than this use the word: too few to vote, mostly other uses ("go crazy" = go mad, 12).
+MIN_CONTEXTS = 20
+CONTEXT_SENTENCES = 30  # review sentences using a slang word, closest to the search, that vote on its sense
 FILLER_WORDS = {"person", "people", "someone", "something", "use", "describe", "term", "slang"}  # lemmas
 COMMON_SHARE = 1e-4  # a word in more than this share of review sentences is not slang
 # A word at least this frequent in general English (wordfreq Zipf scale) is an everyday word, not slang:
@@ -155,6 +168,9 @@ SENSE_BLOCK_WORDS = {
     "anal", "ass", "bitch", "cock", "cum", "dick", "erection", "fuck", "fucked", "fucking", "genitals", "horny",
     "intercourse", "masturbate", "masturbation", "orgasm", "penis", "porn", "pussy", "rape", "raping", "sex",
     "sexual", "sexually", "shit", "slut", "tits", "boobs", "vagina", "whore",
+    # Drug and weapon senses ("dope" = marijuana, "cap" = to shoot) never mean a place.
+    "cannabis", "cocaine", "drug", "drugs", "firearm", "gun", "handgun", "heroin", "marijuana", "narcotic",
+    "narcotics", "opiate", "shoot", "weed",
 }  # fmt: skip
 
 # --- Evaluation ---

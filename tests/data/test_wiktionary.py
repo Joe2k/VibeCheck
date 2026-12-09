@@ -1,4 +1,4 @@
-from vibecheck.data.wiktionary import select_slang
+from vibecheck.data.wiktionary import select_senses, select_slang
 
 
 def entry(word, *senses, pos="adj"):
@@ -55,3 +55,48 @@ def test_drops_offensive_senses_names_and_other_languages():
         entry("wordless"),  # no senses
     ]
     assert select_slang(records).empty
+
+
+def test_select_senses_keeps_every_sense_of_a_slang_word_but_drops_dated_ones():
+    records = [
+        entry(
+            "lit",
+            sense("Exciting, captivating; fun.", "slang"),
+            sense("Illuminated."),
+            sense("Drunk.", "slang", "dated"),
+        ),
+        entry("lamp", sense("A light.")),  # no slang sense: left out
+    ]
+    df = select_senses(records)
+    assert df.to_dict("records") == [
+        {"term": "lit", "pos": "adj", "gloss": "Exciting, captivating; fun.", "slang": True},
+        {"term": "lit", "pos": "adj", "gloss": "Illuminated.", "slang": False},
+    ]
+
+
+def test_select_senses_normalizes_terms_and_variants_inherit_only_slang_senses():
+    plural = {"glosses": ["plural of vibe"], "tags": ["form-of"], "form_of": [{"word": "vibe"}]}
+    records = [
+        entry("vibes", plural, pos="noun"),
+        entry("vibe", sense("An atmosphere.", "slang"), sense("A vibraphone."), pos="noun"),
+        entry("Low-key", sense("Understated.", "slang")),
+    ]
+    df = select_senses(records)
+    assert sorted(zip(df["term"], df["gloss"], df["slang"], strict=True)) == [
+        ("low key", "Understated.", True),
+        ("vibe", "A vibraphone.", False),
+        ("vibe", "An atmosphere.", True),
+        ("vibes", "An atmosphere.", True),
+    ]
+
+
+def test_select_senses_counts_only_slang_tags_as_slang():
+    # Everyday words have loose "informal" senses ("tasty" = "Something tasty"); only "slang" marks real slang.
+    records = [
+        entry("tasty", sense("Something tasty.", "informal"), sense("Delicious.")),
+        entry("cap", sense("A lie.", "slang"), sense("A cappuccino.", "informal"), pos="noun"),
+    ]
+    assert select_senses(records).values.tolist() == [
+        ["cap", "noun", "A lie.", True],
+        ["cap", "noun", "A cappuccino.", False],
+    ]

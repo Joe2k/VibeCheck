@@ -1,9 +1,9 @@
-"""S6: a cross-encoder rescores S4's top places from their evidence sentences."""
+"""S6: a cross-encoder rescores S4's top places from their evidence sentences, blended with S4's ranking."""
 
 import functools
 from typing import Any
 
-from vibecheck.config import MODELS, RERANK_BATCH, RERANK_N
+from vibecheck.config import MODELS, RERANK_BATCH, RERANK_N, RRF_C
 from vibecheck.search.index import SearchIndex
 
 # A CrossEncoder, or FakeCrossEncoder in tests: .predict([(query, sentence), ...], batch_size=...) -> scores in [0, 1].
@@ -21,9 +21,12 @@ def load_reranker() -> Reranker:
 
 
 def rerank(index: SearchIndex, text: str, ranked: Ranked, n: int = RERANK_N, reranker: Reranker = None) -> Ranked:
-    """Rescore the top `n` places: score = sum of the cross-encoder's scores for `text` against their evidence.
+    """Rerank the top `n` places by blending two rankings with RRF: the one given, and the cross-encoder's (the sum
+    of its scores for `text` against each place's evidence). score = 1/(RRF_C + rank) + 1/(RRF_C + cross rank).
 
-    Evidence is re-sorted by those scores, best first. Places after the top `n` are dropped. Ties go to gmap_id.
+    Used alone the cross-encoder threw away what retrieval knew (it doesn't know slang either), so it only moves
+    places the two agree on. Evidence is re-sorted by cross-encoder score, best first. Places after the top `n`
+    are dropped. Ties go to gmap_id.
     """
     top = ranked[:n]
     if not top:
@@ -32,8 +35,13 @@ def rerank(index: SearchIndex, text: str, ranked: Ranked, n: int = RERANK_N, rer
     texts = index.sentences["text"].to_numpy()
     pairs = [(text, texts[sid]) for _, _, evidence in top for sid in evidence]
     scores = iter(float(s) for s in reranker.predict(pairs, batch_size=RERANK_BATCH))
-    out = []
+    crossed = []
     for gmap_id, _, evidence in top:
         scored = sorted(((next(scores), sid) for sid in evidence), key=lambda pair: (-pair[0], pair[1]))
-        out.append((gmap_id, sum(score for score, _ in scored), tuple(sid for _, sid in scored)))
+        crossed.append((gmap_id, sum(score for score, _ in scored), tuple(sid for _, sid in scored)))
+    cross_rank = {g: r for r, (g, _, _) in enumerate(sorted(crossed, key=lambda row: (-row[1], row[0])), start=1)}
+    out = [
+        (gmap_id, 1 / (RRF_C + rank) + 1 / (RRF_C + cross_rank[gmap_id]), evidence)
+        for rank, (gmap_id, _, evidence) in enumerate(crossed, start=1)
+    ]
     return sorted(out, key=lambda row: (-row[1], row[0]))

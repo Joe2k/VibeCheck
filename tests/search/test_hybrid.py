@@ -3,8 +3,10 @@ import dataclasses
 import numpy as np
 import pytest
 
-from vibecheck.search.hybrid import candidate_mask, place_scores, rrf_merge, search
+from vibecheck.schema import SlangHit
+from vibecheck.search.hybrid import candidate_mask, place_scores, review_contexts, rrf_merge, search
 from vibecheck.search.semantic import semantic_search
+from vibecheck.slang import expand as expand_module
 
 
 def test_mask_keeps_type_and_drops_negatives(index):
@@ -95,3 +97,22 @@ def test_every_system_returns_at_most_k_scored_places(index, system):
     assert 1 <= len(res) <= 2 and res[0].gmap_id == "p_study"
     assert [r.score for r in res] == sorted((r.score for r in res), reverse=True)
     assert all(1 <= len(r.evidence) <= 3 for r in res)
+
+
+def test_review_contexts_are_the_sentences_using_the_word_closest_to_the_query(index):
+    ctx = review_contexts(index, "taco", "delicious tacos", n=1)  # "taco" also finds "tacos"
+    rows = index.sentences.index[index.sentences["text"] == "The tacos are delicious."]
+    assert ctx.shape == (1, index.embeddings.shape[1])
+    assert np.allclose(ctx[0], index.embeddings[rows[0]], atol=1e-3)
+    assert review_contexts(index, "zzzz", "delicious tacos") is None
+
+
+def test_s4_weighs_an_everyday_word_by_review_context(index, monkeypatch):
+    monkeypatch.setattr(expand_module, "MIN_CONTEXTS", 1)  # the fake world has only a few reviews per word
+    # The fake encoder knows few concepts, so the plain sense is one it can place: makeup.
+    lexicon = {"packed": [("Popular and lively.", "wiktionary"), ("Covered in makeup.", "literal")]}
+    world = dataclasses.replace(index, lexicon=lexicon, common_words=index.common_words | {"packed"})
+    # Fake reviews use "packed" for crowds ("Tasty food, packed at lunch."), so the slang sense wins.
+    assert search(world, "packed taco spot", "S4")[0].slang == (
+        SlangHit("packed", "Popular and lively.", "wiktionary"),
+    )

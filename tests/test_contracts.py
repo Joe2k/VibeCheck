@@ -17,7 +17,7 @@ def test_every_contract_exists_with_its_signature():
 
     assert list(inspect.signature(keyword.keyword_search).parameters) == ["index", "text", "k", "mask"]
     assert list(inspect.signature(hybrid.search).parameters) == ["index", "query", "system", "k"]
-    assert list(inspect.signature(expand.expand).parameters) == ["lexicon", "encoder", "query", "common"]
+    assert list(inspect.signature(expand.expand).parameters) == ["lexicon", "encoder", "query", "common", "contexts"]
     assert list(inspect.signature(judge.judge).parameters)[:3] == ["index", "pairs", "test_set"]
     assert params(rewrite.rewrite) == ["query", "complete_fn"]
     assert params(metrics.score) == ["runs", "grades", "mrr_k", "query_ids", "systems"]
@@ -37,7 +37,7 @@ def test_the_other_track_signatures():
     assert params(hybrid.place_scores) == ["index", "scores", "n"]
     assert params(index.place_card) == ["index", "result"]
     assert params(expand.spot_slang) == ["lexicon", "query", "common"]
-    assert params(dictionaries.build_slang_senses) == ["wiki", "ud", "common", "per_term"]
+    assert params(dictionaries.build_slang_senses) == ["wiki", "ud", "common", "per_term", "everyday"]
     assert params(llm.complete) == ["model", "prompt", "transport", "cache_dir"]
     assert params(test_set.build_test_set) == ["hand", "drafts", "tags", "seed"]
     assert params(metrics.paired_bootstrap) == ["scores", "a", "b", "metric", "n", "seed"]

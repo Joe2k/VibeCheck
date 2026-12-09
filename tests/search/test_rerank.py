@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from vibecheck.search import rerank as rerank_module
 from vibecheck.search.hybrid import search
 from vibecheck.search.rerank import rerank
 from vibecheck.testing import TEST_SET, FakeCrossEncoder
@@ -22,13 +23,34 @@ def test_s6_keeps_each_places_evidence_and_sorts_it(index):
     assert search(index, "cozy cafe", "S6")[0].evidence[0] == 0  # "Super cozy spot with comfy couches."
 
 
-def test_s6_scores_are_cross_encoder_sums_best_first(index):
-    res = search(index, "cozy cafe", "S6")
-    texts = index.sentences["text"]
-    for r in res:
-        pairs = [("cozy cafe", texts[sid]) for sid in r.evidence]
-        assert r.score == pytest.approx(float(FakeCrossEncoder().predict(pairs).sum()), abs=1e-5)
-    assert [r.score for r in res] == sorted((r.score for r in res), reverse=True)
+def test_s6_reranks_with_the_search_as_typed(index, monkeypatch):
+    # The cross-encoder reads the user's words; the appended dictionary words confused it.
+    seen = []
+
+    class Spy(FakeCrossEncoder):
+        def predict(self, pairs, batch_size=32):
+            seen.extend(q for q, _ in pairs)
+            return super().predict(pairs, batch_size)
+
+    monkeypatch.setattr(rerank_module, "load_reranker", Spy)
+    assert search(index, "boujee dinner spot", "S6") and set(seen) == {"boujee dinner spot"}
+
+
+def test_rerank_blends_retrieval_and_cross_encoder_ranks(index):
+    class Fixed:  # cross-encoder order: d, a, b, c
+        def predict(self, pairs, batch_size=32):
+            return np.array([{9: 0.8, 6: 0.5, 13: 0.4, 1: 0.9}[sid] for sid in sids(pairs)])
+
+    def sids(pairs):
+        texts = index.sentences["text"].tolist()
+        return [texts.index(t) for _, t in pairs]
+
+    ranked = [("a", 4.0, (9,)), ("b", 3.0, (6,)), ("c", 2.0, (13,)), ("d", 1.0, (1,))]
+    out = rerank(index, "q", ranked, reranker=Fixed())
+    # d moves up from 4th but not past a, which both rankings like: score = 1/(60 + rank) summed over both.
+    assert [g for g, _, _ in out] == ["a", "d", "b", "c"]
+    assert out[0][1] == pytest.approx(1 / 61 + 1 / 62)
+    assert [s for _, s, _ in out] == sorted((s for _, s, _ in out), reverse=True)
 
 
 def test_rerank_can_reorder(index):
@@ -52,7 +74,8 @@ def test_rerank_ties_go_to_gmap_id(index):
 
     ranked = [("p_taco", 2.0, (11, 9)), ("p_dive", 1.0, (13, 12))]
     out = rerank(index, "loud", ranked, reranker=Constant())
-    assert out == [("p_dive", 1.0, (12, 13)), ("p_taco", 1.0, (9, 11))]  # evidence ties go to the lower id
+    both = pytest.approx(1 / 61 + 1 / 62)
+    assert out == [("p_dive", both, (12, 13)), ("p_taco", both, (9, 11))]  # evidence ties go to the lower id
 
 
 def test_s6_empty_query_is_empty(index):
