@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pandas as pd
 
 from vibecheck.evaluation.tag_queries import (
@@ -45,9 +47,7 @@ def test_run_queries_scores_plain_and_slang():
 
 
 def test_search_tag_queries_scores_s1_on_the_index(index):
-    index = index.__class__(
-        **{**vars(index), "places": index.places.assign(misc=[{"Atmosphere": ["Cozy"]}] + [{}] * 5)}
-    )
+    index = replace(index, places=index.places.assign(misc=[{"Atmosphere": ["Cozy"]}] + [{}] * 5))
     queries = [{"misc_key": "Atmosphere", "tag": "Cozy", "group": "cafe", "plain": "cozy cafe", "slang": "boujee"}]
     row = search_tag_queries(index, "S1", queries, k=1).iloc[0]
     assert (row["relevant places"], row["P@1 plain"], row["P@1 slang"]) == (1, 1.0, 0.0)

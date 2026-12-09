@@ -98,7 +98,9 @@ def run_queries(places: pd.DataFrame, reviews: pd.DataFrame, queries: list[dict]
     return pd.DataFrame(rows)
 
 
-def search_tag_queries(index: SearchIndex, system: str = "S1", queries: list[dict] = TAG_QUERIES, k: int = 10):
+def search_tag_queries(
+    index: SearchIndex, system: str = "S1", queries: list[dict] = TAG_QUERIES, k: int = 10
+) -> pd.DataFrame:
     """Like run_queries, but scoring a real search system on the index (places need a `misc` column)."""
     places = index.places.reset_index()
     rows = []
