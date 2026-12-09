@@ -65,7 +65,8 @@ class GraderCard:
 
 @dataclass(frozen=True)
 class SystemConfig:
-    """Which query text a system searches with, and which retrievers it merges."""
+    """Which query text a system searches with, which retrievers it merges, and whether a cross-encoder reranks."""
 
     query: Literal["original", "expanded", "rewritten"]
     retrievers: tuple[str, ...]
+    rerank: bool = False

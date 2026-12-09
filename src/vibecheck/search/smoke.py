@@ -1,4 +1,4 @@
-"""Quick check that every system returns results on real data: run 3 searches through S1-S5.
+"""Quick check that every system returns results on real data: run 3 searches through every system.
 
 uv run poe smoke    # exits 1 if any system finds nothing for "cozy cafe"
 """

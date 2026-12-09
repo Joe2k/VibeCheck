@@ -90,7 +90,7 @@ src/vibecheck/
   data/          google_local.py (SF places + reviews), wiktionary.py, sentences.py (sentences + lemmas)
   analysis/      gap.py (slang vs. plain word counts), place_stats.py
   slang/         dictionaries.py (lexicon), expand.py (slang -> plain words), rewrite.py (S5)
-  search/        index.py, keyword.py (BM25), semantic.py, hybrid.py (search()), systems.py (S1-S5)
+  search/        index.py, keyword.py (BM25), semantic.py, hybrid.py (search()), systems.py (S1-S6), rerank.py (S6)
   features/      embeddings.py, sentiment.py, vibe_tags.py
   evaluation/    tag_queries.py, test_set.py, judge.py (LLM grader), metrics.py
   app/           demo.py (Streamlit)

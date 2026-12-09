@@ -57,13 +57,15 @@ def test_schema_types_are_frozen():
 def test_systems_add_one_thing_each():
     from vibecheck.search.systems import SYSTEMS
 
-    assert list(SYSTEMS) == ["S1", "S2", "S3", "S4", "S5"]
+    assert list(SYSTEMS) == ["S1", "S2", "S3", "S4", "S5", "S6"]
     assert SYSTEMS["S1"] == SystemConfig("original", ("bm25",))
     assert SYSTEMS["S2"].retrievers == ("dense",)
     assert [SYSTEMS[s].query for s in ("S3", "S4", "S5")] == ["original", "expanded", "rewritten"]
+    assert SYSTEMS["S6"] == SystemConfig("expanded", ("bm25", "dense"), rerank=True)
+    assert not any(SYSTEMS[s].rerank for s in ("S1", "S2", "S3", "S4", "S5"))
 
 
 def test_config_names_every_model():
     from vibecheck.config import MODELS
 
-    assert set(MODELS) == {"grader", "rewriter", "drafter", "encoder", "sentiment"}
+    assert set(MODELS) == {"grader", "rewriter", "drafter", "encoder", "sentiment", "reranker"}

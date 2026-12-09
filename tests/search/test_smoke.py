@@ -8,7 +8,7 @@ from vibecheck.search.systems import SYSTEMS
 
 def test_smoke_covers_every_system(index):
     out = smoke(index)
-    assert len(out) == 3 * 5 and set(out["system"]) == set(SYSTEMS)
+    assert len(out) == 3 * len(SYSTEMS) and set(out["system"]) == set(SYSTEMS)
 
 
 def test_smoke_rows_are_queries_by_systems(index):
