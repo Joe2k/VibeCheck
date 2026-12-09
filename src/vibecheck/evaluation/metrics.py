@@ -1,6 +1,7 @@
 """Run the systems, pool the places, score them (P@5, MRR, nDCG@10), and check the scores hold up."""
 
 import warnings
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -60,10 +61,18 @@ def _query_scores(ranked: list[float], ideal: float, mrr_k: int) -> tuple[float,
     return p_at_5, mrr, ndcg
 
 
-def score(runs: pd.DataFrame, grades: pd.DataFrame, mrr_k: int = 10) -> pd.DataFrame:
+def score(
+    runs: pd.DataFrame,
+    grades: pd.DataFrame,
+    mrr_k: int = 10,
+    query_ids: Iterable[str] | None = None,
+    systems: Iterable[str] | None = None,
+) -> pd.DataFrame:
     """P@5, MRR and nDCG@10 per query and system. Ungraded places count as grade 0.
 
-    Every system is scored on every query in `runs`; a system with no results for a query scores 0 there.
+    Every system is scored on every query; a system with no results for a query scores 0 there. Pass `query_ids`
+    and `systems` (the test set's ids, the systems you ran): by default they come from `runs`, where a query no
+    system found anything for, or a system that found nothing, has no rows and would be left out.
     nDCG's ideal is all graded places for the query (pooled over systems), sorted, so it's the same for every system.
     """
     if grades.duplicated(["query_id", "gmap_id"]).any():
@@ -80,8 +89,10 @@ def score(runs: pd.DataFrame, grades: pd.DataFrame, mrr_k: int = 10) -> pd.DataF
     ideal = {q: _dcg(np.sort(g.fillna(0).to_numpy())[::-1][:10]) for q, g in grades.groupby("query_id")["grade"]}
     lists = {key: group.sort_values("rank") for key, group in runs.groupby(["query_id", "system"])}
     rows = []
-    for query_id in runs["query_id"].unique():
-        for system in runs["system"].unique():
+    query_ids = runs["query_id"].unique() if query_ids is None else pd.unique(pd.Series(list(query_ids)))
+    systems = runs["system"].unique() if systems is None else pd.unique(pd.Series(list(systems)))
+    for query_id in query_ids:
+        for system in systems:
             ranked = lists.get((query_id, system), runs.iloc[:0])
             gains = [0.0] * (int(ranked["rank"].max()) if len(ranked) else 0)
             for rank, gmap_id in zip(ranked["rank"], ranked["gmap_id"], strict=True):
