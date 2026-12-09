@@ -167,7 +167,7 @@ function wireResults(list) {
     if (pin && resultsMap) { resultsMap.setView(pin.getLatLng(), 15); pin.openPopup(); }
   });
   list.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target.classList.contains("card")) openPlace(e.target.dataset.id);
+    if (e.key === "Enter" && e.target.classList.contains("card")) { e.preventDefault(); openPlace(e.target.dataset.id); } // else the keypress hits the autofocused close button
   });
   list.addEventListener("mouseover", (e) => { const c = e.target.closest(".card"); if (c) hot(c.dataset.id, true); });
   list.addEventListener("mouseout", (e) => { const c = e.target.closest(".card"); if (c) hot(c.dataset.id, false); });
