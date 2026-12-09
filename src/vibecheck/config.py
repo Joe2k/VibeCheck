@@ -99,6 +99,11 @@ MODELS = {
     "encoder": "sentence-transformers/all-mpnet-base-v2",
     "sentiment": "cardiffnlp/twitter-roberta-base-sentiment-latest",
 }
+# The issue's prompt + the last sentence: without it the model padded 6/13 searches with "cafes, restaurants, or bars".
+REWRITE_PROMPT = (
+    "Rewrite this search for cafes, restaurants or bars in plain English. Reply with the rewritten search only. "
+    "Keep it short, and don't add a place type the search doesn't name."
+)
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 LLM_TIMEOUT_S = 60
 SPACY_MODEL = "en_core_web_sm"
