@@ -1,3 +1,5 @@
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -43,6 +45,14 @@ def test_semantic_search_respects_mask_and_k(index):
     assert semantic_search(index, "quiet study", k=50, mask=mask)[-1][0] in {3, 4, 5}
     assert semantic_search(index, "quiet", mask=np.zeros(16, dtype=bool)) == []
     assert semantic_search(index, "quiet", k=0) == [] and semantic_search(index, "  ") == []
+
+
+def test_semantic_search_ties_at_the_cutoff_go_to_lower_ids(index):
+    # Rows 0-2 and 9-15 share the best embedding. On this layout argpartition alone keeps a higher id than 9 for k=4.
+    best = np.isin(np.arange(16), [0, 1, 2, *range(9, 16)])
+    tied = dataclasses.replace(index, embeddings=np.where(best[:, None], index.embeddings[0], index.embeddings[3]))
+    assert [sid for sid, _ in semantic_search(tied, "cozy comfy couches", k=4)] == [0, 1, 2, 9]
+    assert [sid for sid, _ in semantic_search(tied, "cozy comfy couches", k=11)] == [0, 1, 2, *range(9, 16), 3]
 
 
 def test_semantic_search_in_chunks_matches_one_pass(index, monkeypatch):
