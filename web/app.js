@@ -50,24 +50,33 @@ function highlight(text, terms) {
 }
 
 const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function markWords(text, words) {
+// Yellow: the same word as the search (keyword match). Purple: a word close in meaning to a search word.
+function markWords(text, words, close = []) {
   const html = esc(text);
-  if (!words.length) return html;
-  return html.replace(new RegExp(`\\b(${words.map((w) => reEsc(esc(w))).join("|")})\\b`, "gi"), "<mark>$&</mark>");
+  const like = new Map(close.map((c) => [c.word.toLowerCase(), c.like]));
+  const all = [...words, ...close.map((c) => c.word)];
+  if (!all.length) return html;
+  return html.replace(new RegExp(`\\b(${all.map((w) => reEsc(esc(w))).join("|")})\\b`, "gi"), (m) => {
+    const l = like.get(m.toLowerCase());
+    return l && !words.some((w) => w.toLowerCase() === m.toLowerCase())
+      ? `<mark class="close" title="close in meaning to “${esc(l)}”">${m}</mark>` : `<mark>${m}</mark>`;
+  });
 }
 function evidenceHTML(e) {
-  const shared = e.matched.length
-    ? `Shares <b>${e.matched.map(esc).join(", ")}</b> with your search`
-    : "No shared words: found by meaning";
-  const why = `<div class="why-line">${shared} · meaning match ${e.meaning.toFixed(2)}</div>`;
+  const close = e.close || [];
+  const parts = [];
+  if (e.matched.length) parts.push(`<span class="why-same">Same words: <b>${e.matched.map(esc).join(", ")}</b></span>`);
+  if (close.length) parts.push(`<span class="why-close">Close in meaning: ${close.map((c) => `<b>${esc(c.word)}</b> ≈ ${esc(c.like)}`).join(", ")}</span>`);
+  if (!parts.length) parts.push("No shared words: found by overall meaning");
+  const why = `<div class="why-line">${parts.join(" · ")} · meaning match ${e.meaning.toFixed(2)}</div>`;
   let full = "";
   if (e.review) {
     const r = e.review.text, at = r.indexOf(e.text);
-    const body = at < 0 ? markWords(r, e.matched)
-      : `${esc(r.slice(0, at))}<mark class="picked">${markWords(e.text, e.matched)}</mark>${esc(r.slice(at + e.text.length))}`;
+    const body = at < 0 ? markWords(r, e.matched, close)
+      : `${esc(r.slice(0, at))}<mark class="picked">${markWords(e.text, e.matched, close)}</mark>${esc(r.slice(at + e.text.length))}`;
     full = `<details class="full-review"><summary>Full review (${e.review.rating.toFixed(0)}★)</summary><p>${body}</p></details>`;
   }
-  return `<li><q>${markWords(e.text, e.matched)}</q>${why}${full}</li>`;
+  return `<li><q>${markWords(e.text, e.matched, close)}</q>${why}${full}</li>`;
 }
 
 function cardHTML(c, terms, vs = "") {
@@ -137,7 +146,7 @@ function renderSlang(body) {
   const hits = body.slang.map((h) => `<span class="slang-hit"><b>${esc(h.term)}</b> → ${esc(h.meaning)} <span class="src">${esc(h.source.replace("_", " "))}</span></span>`).join("");
   const searched = body.searched_for !== body.query ? `<p class="searched-for">So we searched for: <code>${esc(body.searched_for)}</code></p>` : "";
   const kws = (body.keywords || []).map((k) => `<span class="kw${k.from_slang ? " kw-slang" : ""}">${esc(k.word)}</span>`).join("");
-  const words = kws ? `<p class="keywords"><span class="label">Words we look for:</span>${kws}<span class="kw-note">${body.slang.length ? "pink = added from slang · " : ""}meaning search also reads your whole search</span></p>` : "";
+  const words = kws ? `<p class="keywords"><span class="label">Words we look for:</span>${kws}<span class="kw-note">${body.slang.length ? "pink = added from slang · " : ""}in reviews: <mark>yellow</mark> = same word, <mark class="close">purple</mark> = close in meaning</span></p>` : "";
   strip.innerHTML = (hits ? `<span class="label">Slang we caught:</span>${hits}${searched}` : "") + words;
   strip.hidden = !(hits || words);
 }

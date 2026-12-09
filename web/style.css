@@ -380,3 +380,5 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .full-review summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--ink); text-decoration: underline; }
 .full-review p { margin: 6px 0 0; line-height: 1.5; }
 .full-review mark.picked { background: #fff1a8; border-radius: 4px; padding: 0 2px; }
+mark.close { background: #e3d9ff; box-shadow: inset 0 -3px 0 #8b6cff; border-radius: 3px; padding: 0 1px; }
+.why-close b { color: #5a3fd6; }

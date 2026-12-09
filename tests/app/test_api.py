@@ -109,3 +109,13 @@ def test_each_evidence_line_says_what_matched_and_carries_its_whole_review(index
     assert -1 <= ev["meaning"] <= 1
     others = [e for c in body["results"] for e in c["evidence"] if c["gmap_id"] != gmap_id]
     assert all(e["review"] is None for e in others)  # no review text for them: shown as the line only
+
+
+def test_evidence_marks_words_close_in_meaning_to_a_search_word(client):
+    body = client.get("/api/search", params={"q": "quiet study spot", "system": "S3"}).json()
+    lines = {e["text"]: e for c in body["results"] for e in c["evidence"]}
+    calm = lines["Calm and peaceful in the morning."]
+    close = {c["word"]: c["like"] for c in calm["close"]}
+    assert close["Calm"] == "quiet" and close["peaceful"] == "quiet"
+    study = lines["Perfect quiet place to study for hours."]
+    assert "quiet" in study["matched"] and "quiet" not in {c["word"] for c in study["close"]}  # same word: yellow
