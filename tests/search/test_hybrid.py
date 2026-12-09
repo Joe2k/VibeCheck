@@ -89,7 +89,7 @@ def test_no_slang_no_type_means_s4_equals_s3(index):
     assert ids("S4") == ids("S3")
 
 
-@pytest.mark.parametrize("system", ["S1", "S2", "S3", "S4", "S5"])
+@pytest.mark.parametrize("system", ["S1", "S2", "S3", "S4", "S5", "S6"])
 def test_every_system_returns_at_most_k_scored_places(index, system):
     res = search(index, "quiet place to study", system, k=2)
     assert 1 <= len(res) <= 2 and res[0].gmap_id == "p_study"

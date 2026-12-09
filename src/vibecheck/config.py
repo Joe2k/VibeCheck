@@ -99,6 +99,7 @@ MODELS = {
     "drafter": "google/gemini-2.5-flash-lite",
     "encoder": "sentence-transformers/all-mpnet-base-v2",
     "sentiment": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
 }
 # The issue's prompt + the last sentence: without it the model padded 6/13 searches with "cafes, restaurants, or bars".
 REWRITE_PROMPT = (
@@ -131,6 +132,8 @@ EVIDENCE_N = 3  # place score = sum of its best 3 sentences
 RRF_C = 60
 SMOKE_QUERIES = ["cozy cafe", "boujee dinner spot", "loud bar"]  # `uv run poe smoke`: every system must find cafes
 SEMANTIC_CHUNK = 65_536  # embedding rows scored at once: caps the float32 copy at ~200 MB
+RERANK_N = 50  # S6: places the cross-encoder rescores, from their best EVIDENCE_N sentences each
+RERANK_BATCH = 64  # (query, sentence) pairs per cross-encoder call
 BM25_K1 = 1.5
 BM25_B = 0.75
 

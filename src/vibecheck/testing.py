@@ -119,6 +119,18 @@ class FakeEncoder:
         return vecs
 
 
+class FakeCrossEncoder:
+    """Scores a (query, sentence) pair as the cosine of their FakeEncoder vectors: in [0, 1], like the real one."""
+
+    def predict(self, pairs: list[tuple[str, str]], batch_size: int = 32) -> np.ndarray:
+        """One score per pair."""
+        if not pairs:
+            return np.zeros(0, dtype=np.float32)
+        queries, sentences = zip(*pairs, strict=True)
+        encoder = FakeEncoder()
+        return (encoder.encode(list(queries)) * encoder.encode(list(sentences))).sum(axis=1)
+
+
 def fake_index() -> SearchIndex:
     """The fake world as a SearchIndex."""
     gmap_ids, texts, labels = zip(*SENTENCES, strict=True)

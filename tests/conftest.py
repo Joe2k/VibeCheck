@@ -2,7 +2,16 @@ import pytest
 
 from vibecheck import llm
 from vibecheck.data.sentences import load_nlp
-from vibecheck.testing import GRADES, LEXICON, TEST_SET, FakeEncoder, fake_index, write_fixture_files
+from vibecheck.search import rerank
+from vibecheck.testing import (
+    GRADES,
+    LEXICON,
+    TEST_SET,
+    FakeCrossEncoder,
+    FakeEncoder,
+    fake_index,
+    write_fixture_files,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +23,12 @@ def no_network(monkeypatch, tmp_path):
 
     monkeypatch.setattr(llm, "_post", offline)
     monkeypatch.setitem(llm.complete.__kwdefaults__, "cache_dir", tmp_path / "llm_cache")
+
+
+@pytest.fixture(autouse=True)
+def fake_reranker(monkeypatch):
+    """S6 uses FakeCrossEncoder in every test, never the real ~90 MB model."""
+    monkeypatch.setattr(rerank, "load_reranker", FakeCrossEncoder)
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-"""One search, start to finish: mask, retrieve, merge with RRF, score places."""
+"""One search, start to finish: mask, retrieve, merge with RRF, score places, rerank (S6 only)."""
 
 import functools
 import re
@@ -9,6 +9,7 @@ from vibecheck.config import EVIDENCE_N, RETRIEVE_K, RRF_C, TOP_K
 from vibecheck.schema import Result
 from vibecheck.search.index import SearchIndex
 from vibecheck.search.keyword import keyword_search
+from vibecheck.search.rerank import rerank
 from vibecheck.search.semantic import semantic_search
 from vibecheck.search.systems import SYSTEMS
 from vibecheck.slang.expand import detect_place_type, expand
@@ -67,7 +68,7 @@ def search(index: SearchIndex, query: str, system: str, k: int = TOP_K) -> list[
         text = rewrite(query) if config.query == "rewritten" else query
     mask = candidate_mask(index, detect_place_type(query))
     lists = [RETRIEVERS[name](index, text, k=RETRIEVE_K, mask=mask) for name in config.retrievers]
-    return [
-        Result(gmap_id, score, evidence, slang)
-        for gmap_id, score, evidence in place_scores(index, rrf_merge(lists))[:k]
-    ]
+    ranked = place_scores(index, rrf_merge(lists))
+    if config.rerank:
+        ranked = rerank(index, text, ranked)
+    return [Result(gmap_id, score, evidence, slang) for gmap_id, score, evidence in ranked[:k]]
