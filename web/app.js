@@ -300,8 +300,12 @@ function ramp(t) { // 0 → pink, .5 → yellow, 1 → teal
 }
 
 /* ---------------- vibe map (canvas scatter with pan/zoom) ---------------- */
+// Web Mercator, 0..1 across the world. The SF street map is drawn under the dots as a backdrop only:
+// a dot's position comes from t-SNE (how its reviews sound), not from where the place is.
+const merc = (lon, lat) => [(lon + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2];
+const SF_BOX = [merc(-122.515, 37.835), merc(-122.355, 37.705)];
 const vibe = {
-  pts: [], show: new Set(["cafe", "restaurant", "bar"]), view: { k: 1, x: 0, y: 0 }, hover: null, found: new Set(),
+  pts: [], show: new Set(["cafe", "restaurant", "bar"]), view: { k: 1, x: 0, y: 0 }, hover: null, found: new Set(), tiles: new Map(),
   init(points) {
     this.pts = points;
     this.canvas = $("#vibe-canvas");
@@ -360,9 +364,38 @@ const vibe = {
     this.draw();
   },
   xy(p) { const pad = 24; return [this.view.x + this.view.k * (pad + p.x * (this.w - 2 * pad)), this.view.y + this.view.k * (pad + p.y * (this.h - 2 * pad))]; },
+  redraw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); },
+  drawMap() {
+    // Cover-fit the SF box into the plot area, then apply the same pan/zoom as the dots.
+    const { ctx } = this, pad = 24, W = this.w - 2 * pad, H = this.h - 2 * pad, [[x0, y0], [x1, y1]] = SF_BOX;
+    const fit = Math.max(W / (x1 - x0), H / (y1 - y0)), k = this.view.k, s = fit * k;
+    const ox = this.view.x + k * (pad + (W - fit * (x1 - x0)) / 2 - fit * x0);
+    const oy = this.view.y + k * (pad + (H - fit * (y1 - y0)) / 2 - fit * y0);
+    let z = Math.max(11, Math.min(16, Math.round(Math.log2((s * (window.devicePixelRatio || 1)) / 256))));
+    let n, ts, tx0, tx1, ty0, ty1;
+    for (;; z--) {  // fewer, blurrier tiles rather than hundreds of requests
+      n = 2 ** z; ts = s / n;
+      tx0 = Math.max(0, Math.floor(-ox / ts)); tx1 = Math.min(n - 1, Math.floor((this.w - ox) / ts));
+      ty0 = Math.max(0, Math.floor(-oy / ts)); ty1 = Math.min(n - 1, Math.floor((this.h - oy) / ts));
+      if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) <= 60 || z <= 11) break;
+    }
+    ctx.globalAlpha = 0.75;
+    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+      const key = `${z}/${ty}/${tx}`;
+      let img = this.tiles.get(key);
+      if (!img) {
+        img = new Image(); img.onload = () => this.redraw();
+        img.src = TILES.replace("{z}", z).replace("{y}", ty).replace("{x}", tx);
+        this.tiles.set(key, img);
+      }
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, ox + tx * ts, oy + ty * ts, ts + 0.5, ts + 0.5);
+    }
+    ctx.globalAlpha = 1;
+  },
   draw() {
     const { ctx } = this; if (!ctx) return;
     ctx.clearRect(0, 0, this.w, this.h);
+    this.drawMap();
     const r = Math.min(6, 2.4 + this.view.k * 0.5), anyFound = this.found.size > 0;
     for (const p of this.pts) {
       if (!this.show.has(p.group)) continue;

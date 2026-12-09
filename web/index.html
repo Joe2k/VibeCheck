@@ -93,7 +93,7 @@
         <div class="panel-head">
           <div>
             <h2 id="vibe-map-title" class="h2">The vibe map</h2>
-            <p class="muted">Each dot is a place. We average the embeddings of its review sentences, then squash 768 numbers down to 2 (t-SNE). Places whose reviews sound alike land close together.</p>
+            <p class="muted">Each dot is a place. We average the embeddings of its review sentences, then squash 768 numbers down to 2 (t-SNE). Places whose reviews sound alike land close together. The street map behind is only a backdrop: a dot's spot shows how it sounds, not where it is.</p>
           </div>
           <span class="tag-sticker tag-violet">transformer embeddings</span>
         </div>
@@ -107,6 +107,7 @@
         <div class="vibe-stage">
           <canvas id="vibe-canvas" aria-label="Scatter plot of places by review meaning" role="img"></canvas>
           <div id="vibe-tip" class="tip" hidden></div>
+          <div class="vibe-attr">Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors</div>
         </div>
       </article>
 
