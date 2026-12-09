@@ -1,5 +1,7 @@
 """Lemmas and KeyBERT vibe phrases for a place's reviews (prototyped in notebook 04)."""
 
+from collections.abc import Callable
+
 import pandas as pd
 
 from vibecheck.config import VIBE_DIVERSITY, VIBE_PHRASES_N, VIBE_SEED
@@ -40,3 +42,12 @@ def vibe_phrases(texts: pd.Series, kw_model, nlp, n: int = VIBE_PHRASES_N) -> li
         top_n=n,
     )
     return [phrase for phrase, _ in found]
+
+
+def build_vibe_tags(reviews: pd.DataFrame, extract: Callable[[list[str]], list[str]]) -> pd.DataFrame:
+    """One row per place: gmap_id and up to 5 vibe phrases. Stub until Task 11."""
+    return pd.DataFrame(columns=["gmap_id", "phrases"])
+
+
+if __name__ == "__main__":
+    print("build_vibe_tags is a stub until Task 11")

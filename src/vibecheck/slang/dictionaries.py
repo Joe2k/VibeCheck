@@ -1,15 +1,28 @@
-"""Slang dictionaries: Urban Dictionary download and lookups.
+"""Slang dictionaries: Urban Dictionary download and lookups, and the slang lexicon search uses.
 
-uv run python -m vibecheck.slang.dictionaries    # download the Urban Dictionary dump (needs a Kaggle token)
+uv run python -m vibecheck.slang.dictionaries            # download the Urban Dictionary dump (needs a Kaggle token)
+uv run python -m vibecheck.slang.dictionaries --build    # slang_senses.parquet + common_words.txt (Task 20)
 """
 
 import subprocess
+import sys
 from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
 
-from vibecheck.config import RAW_DIR, UD_CSV_PATH, UD_DATASET, UD_MIN_UPVOTE_RATIO, UD_MIN_UPVOTES
+from vibecheck.config import (
+    COMMON_SHARE,
+    COMMON_WORDS_PATH,
+    RAW_DIR,
+    SLANG_SENSES_PATH,
+    UD_CSV_PATH,
+    UD_DATASET,
+    UD_DEFS_PER_TERM,
+    UD_MIN_UPVOTE_RATIO,
+    UD_MIN_UPVOTES,
+)
+from vibecheck.schema import SlangLexicon
 
 
 def load_ud_definitions(path: Path = UD_CSV_PATH, chunksize: int = 200_000) -> pd.DataFrame:
@@ -45,5 +58,33 @@ def download_urban_dictionary() -> None:
     subprocess.run(["kaggle", "datasets", "download", UD_DATASET, "-p", str(RAW_DIR), "--unzip"], check=True)
 
 
+def common_words(sentences: pd.DataFrame, share: float = COMMON_SHARE) -> set[str]:
+    """Words in more than `share` of review sentences: never slang. Stub until Task 20."""
+    return set()
+
+
+def build_slang_senses(
+    wiki: pd.DataFrame, ud: pd.DataFrame, common: set[str], per_term: int = UD_DEFS_PER_TERM
+) -> pd.DataFrame:
+    """All Wiktionary senses + the top `per_term` UD definitions per term. Stub until Task 20."""
+    return pd.DataFrame(columns=["term", "sense", "source"])
+
+
+def load_lexicon(path: Path = SLANG_SENSES_PATH) -> SlangLexicon:
+    """term -> [(sense, source), ...], in file order."""
+    lexicon: SlangLexicon = {}
+    for term, sense, source in pd.read_parquet(path, columns=["term", "sense", "source"]).itertuples(index=False):
+        lexicon.setdefault(term, []).append((sense, source))
+    return lexicon
+
+
+def load_common_words(path: Path = COMMON_WORDS_PATH) -> frozenset[str]:
+    """One word per line."""
+    return frozenset(line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+
+
 if __name__ == "__main__":
-    download_urban_dictionary()
+    if "--build" in sys.argv:
+        print("build_slang_senses is a stub until Task 20")
+    else:
+        download_urban_dictionary()

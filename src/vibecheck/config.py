@@ -68,3 +68,62 @@ VIBE_DIVERSITY = 0.5
 # --- Reports ---
 
 NUMBERS_MD_PATH = REPORTS_DIR / "numbers.md"
+
+# --- Built files (spec 5.2). Kept out of git: they live in the shared Drive folder. ---
+
+SENTENCES_PATH = PROCESSED_DIR / "sentences.parquet"  # sentence_id, gmap_id, text, lemmas
+BM25_PATH = PROCESSED_DIR / "bm25_index.pkl"
+EMBEDDINGS_PATH = PROCESSED_DIR / "embeddings.npy"  # float16, row i = sentence_id i
+SENTIMENT_PATH = PROCESSED_DIR / "sentence_sentiment.parquet"  # sentence_id, label
+SLANG_SENSES_PATH = PROCESSED_DIR / "slang_senses.parquet"  # term, sense, source
+COMMON_WORDS_PATH = PROCESSED_DIR / "common_words.txt"  # one word per line
+VIBE_TAGS_PATH = PROCESSED_DIR / "vibe_tags.parquet"  # gmap_id, phrases
+
+EVAL_DIR = ROOT / "data" / "eval"
+HAND_QUERIES_PATH = EVAL_DIR / "hand.jsonl"
+DRAFTS_RAW_PATH = EVAL_DIR / "drafts_raw.jsonl"
+DRAFTS_PATH = EVAL_DIR / "drafts.jsonl"
+TEST_SET_PATH = EVAL_DIR / "test_set.parquet"  # frozen Dec 2
+RUNS_PATH = EVAL_DIR / "runs.parquet"
+GRADES_PATH = EVAL_DIR / "grades.parquet"
+HUMAN_LABELS_PATH = EVAL_DIR / "human_labels.parquet"
+
+LLM_CACHE_DIR = ROOT / "data" / "llm_cache"
+
+# --- Models ---
+
+MODELS = {
+    "grader": "anthropic/claude-haiku-5.5",
+    "rewriter": "openai/gpt-6-luna",
+    "drafter": "google/gemini-2.5-flash-lite",
+    "encoder": "sentence-transformers/all-mpnet-base-v2",
+    "sentiment": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+}
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+LLM_TIMEOUT_S = 60
+SPACY_MODEL = "en_core_web_sm"
+
+# --- Search ---
+
+RETRIEVE_K = 200  # sentences each retriever returns
+TOP_K = 10  # places shown
+EVIDENCE_N = 3  # place score = sum of its best 3 sentences
+RRF_C = 60
+BM25_K1 = 1.5
+BM25_B = 0.75
+
+# --- Slang expansion ---
+
+UD_DEFS_PER_TERM = 3
+PLAIN_WORDS_KEPT = 5
+FILLER_WORDS = {"person", "people", "someone", "something", "use", "describe", "term", "slang"}  # lemmas
+COMMON_SHARE = 1e-4  # a word in more than this share of review sentences is not slang
+
+# --- Evaluation ---
+
+PRACTICE_N = 25
+SPLIT_SEED = 667
+RELEVANT_GRADE = 2
+BOOTSTRAP_N = 10_000
+KAPPA_FLOOR = 0.4
+JUDGE_BATCH = 10
