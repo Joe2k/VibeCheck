@@ -48,8 +48,12 @@ EXCLUDE_KEYWORDS = ["supply", "supplier", "wholesaler", "equipment", "repair", "
 WIKTIONARY_URL = "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz"
 RAW_WIKTIONARY_PATH = RAW_DIR / "kaikki-English.jsonl.gz"
 WIKTIONARY_SLANG_PATH = PROCESSED_DIR / "wiktionary_slang.parquet"
+# Every sense (slang or not) of each term with a slang sense: expand() needs "Illuminated." to tell "dimly lit"
+# from "lit bars".
+WIKTIONARY_SENSES_PATH = PROCESSED_DIR / "wiktionary_senses.parquet"  # term, pos, gloss, slang
 SLANG_TAGS = {"slang", "informal", "colloquial"}
 BLOCK_TAGS = {"offensive", "vulgar", "ethnic", "slur"}  # not "derogatory": that would drop "bougie"
+OLD_SENSE_TAGS = {"dated", "obsolete", "archaic", "historical", "rare"}  # senses nobody means in a search today
 
 # --- Urban Dictionary (slang/dictionaries.py) ---
 
