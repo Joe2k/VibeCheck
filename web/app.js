@@ -49,13 +49,14 @@ function highlight(text, terms) {
   return html.replace(new RegExp(`\\b(${stems.join("|")})[a-z]*`, "gi"), "<mark>$&</mark>");
 }
 
-function cardHTML(c, terms) {
+function cardHTML(c, terms, vs = "") {
   const meta = [
     c.group ? `<span class="group-pill ${esc(c.group)}">${esc(c.group)}</span>` : "",
     c.category ? `<span>${esc(c.category)}</span>` : "",
     c.price ? `<span>${esc(c.price)}</span>` : "",
     `<span class="stars">${STAR} ${c.rating.toFixed(1)}</span>`,
     `<span>${fmt.format(c.num_reviews)} reviews</span>`,
+    vs ? `<span class="vs-note">${esc(vs)}</span>` : "",
   ].join("");
   const tags = c.vibe_tags.length ? `<div class="tags">${c.vibe_tags.slice(0, 4).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : "";
   const quotes = c.evidence_texts.slice(0, 3).map((t) => `<li>${highlight(t, terms)}</li>`).join("");
@@ -141,7 +142,9 @@ async function runSearch(q, { push = true } = {}) {
     const terms = highlightTerms(main.searched_for, q);
     renderSlang(main);
     $("#col-main-title").textContent = state.compare ? `VibeCheck (${state.system})` : "Top places";
-    $("#results").innerHTML = main.results.map((c) => cardHTML(c, terms)).join("");
+    const kwRank = new Map((kw?.results || []).map((c) => [c.gmap_id, c.rank]));
+    const vsNote = (c) => !kw ? "" : !kwRank.has(c.gmap_id) ? "Keyword search missed it" : kwRank.get(c.gmap_id) !== c.rank ? `Keyword had it at #${kwRank.get(c.gmap_id)}` : "";
+    $("#results").innerHTML = main.results.map((c) => cardHTML(c, terms, vsNote(c))).join("");
     $("#col-compare").hidden = !state.compare;
     $("#results-wrap").classList.toggle("comparing", state.compare);
     if (kw) $("#results-compare").innerHTML = kw.results.map((c) => cardHTML(c, highlightTerms(q))).join("");
@@ -311,6 +314,12 @@ const vibe = {
       this.show.has(g) ? this.show.delete(g) : this.show.add(g);
       b.setAttribute("aria-pressed", String(this.show.has(g)));
       this.draw();
+    });
+    $("#vibe-find").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const q = e.target.value.trim().toLowerCase();
+      const hit = this.pts.find((p) => p.name.toLowerCase() === q) || this.pts.find((p) => this.found.has(p.id));
+      if (hit) { e.preventDefault(); openPlace(hit.id); }
     });
     $("#vibe-find").addEventListener("input", (e) => {
       const q = e.target.value.trim().toLowerCase();

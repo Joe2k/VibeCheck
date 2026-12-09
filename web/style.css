@@ -201,6 +201,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .card-actions a, .card-actions button { background: none; border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .card-actions a:hover, .card-actions button:hover { color: var(--pink-ink); }
 .results-muted .card { box-shadow: var(--shadow-sm); background: #fbf8f3; }
+.vs-note { font: 600 13px/1 var(--head); padding: 5px 9px; border: 2px solid var(--ink); border-radius: 999px; background: #c9f5ee; transform: rotate(-2deg); }
 .results-muted .rank { background: var(--lav) !important; }
 
 .skeleton { height: 150px; border: var(--border); border-radius: var(--radius); background: linear-gradient(90deg, #fff 0%, #f6efe4 50%, #fff 100%); background-size: 200% 100%; animation: shimmer 1.1s linear infinite; }
