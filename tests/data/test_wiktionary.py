@@ -78,8 +78,8 @@ def test_select_senses_normalizes_terms_and_variants_inherit_only_slang_senses()
     plural = {"glosses": ["plural of vibe"], "tags": ["form-of"], "form_of": [{"word": "vibe"}]}
     records = [
         entry("vibes", plural, pos="noun"),
-        entry("vibe", sense("An atmosphere.", "informal"), sense("A vibraphone."), pos="noun"),
-        entry("Low-key", sense("Understated.", "colloquial")),
+        entry("vibe", sense("An atmosphere.", "slang"), sense("A vibraphone."), pos="noun"),
+        entry("Low-key", sense("Understated.", "slang")),
     ]
     df = select_senses(records)
     assert sorted(zip(df["term"], df["gloss"], df["slang"], strict=True)) == [
@@ -87,4 +87,16 @@ def test_select_senses_normalizes_terms_and_variants_inherit_only_slang_senses()
         ("vibe", "A vibraphone.", False),
         ("vibe", "An atmosphere.", True),
         ("vibes", "An atmosphere.", True),
+    ]
+
+
+def test_select_senses_counts_only_slang_tags_as_slang():
+    # Everyday words have loose "informal" senses ("tasty" = "Something tasty"); only "slang" marks real slang.
+    records = [
+        entry("tasty", sense("Something tasty.", "informal"), sense("Delicious.")),
+        entry("cap", sense("A lie.", "slang"), sense("A cappuccino.", "informal"), pos="noun"),
+    ]
+    assert select_senses(records).values.tolist() == [
+        ["cap", "noun", "A lie.", True],
+        ["cap", "noun", "A cappuccino.", False],
     ]

@@ -55,6 +55,9 @@ def _term(word: str) -> str:
 def select_senses(records: Iterable[dict]) -> pd.DataFrame:
     """Every current sense of every term that has a slang sense: term, pos, gloss, slang.
 
+    Only a "slang" tag counts: everyday words also have loose "informal" senses ("tasty" = "Something tasty",
+    "cap" = "A cappuccino") that hurt search when added, so those sit with the plain senses.
+
     Skips dated or rare senses and "plural of"-style ones. Spelling variants ("vibes" -> "vibe") inherit their
     target's slang senses, as in select_slang(), but not its plain ones.
     """
@@ -69,7 +72,7 @@ def select_senses(records: Iterable[dict]) -> pd.DataFrame:
             tags = set(sense.get("tags", []))
             if links or not sense.get("glosses") or tags & (BLOCK_TAGS | OLD_SENSE_TAGS):
                 continue
-            rows.append((term, entry["pos"], sense["glosses"][-1], bool(tags & SLANG_TAGS)))
+            rows.append((term, entry["pos"], sense["glosses"][-1], "slang" in tags))
     senses = pd.DataFrame(rows, columns=["term", "pos", "gloss", "slang"])
     links = pd.DataFrame(sorted(variants), columns=["variant", "term"])
     inherited = links.merge(senses[senses["slang"]], on="term").drop(columns="term").rename(columns={"variant": "term"})
