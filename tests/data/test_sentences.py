@@ -1,8 +1,9 @@
 import pandas as pd
+import pytest
 import spacy
 
 from vibecheck.config import SPACY_MODEL
-from vibecheck.data.sentences import build_sentences, lemmatize
+from vibecheck.data.sentences import build_sentences, lemmatize, write_sentences
 
 
 def test_lemmatize_keeps_lowercase_content_lemmas():
@@ -49,3 +50,34 @@ def test_works_with_a_plain_spacy_model():
     plain = spacy.load(SPACY_MODEL, exclude=["parser", "ner"])  # senter ships disabled
     reviews = pd.DataFrame({"gmap_id": ["a"], "time": [1], "text": ["Cozy spot. Great coffee."]})
     assert build_sentences(reviews, plain)["text"].tolist() == ["Cozy spot.", "Great coffee."]
+
+
+def test_leaves_the_models_senter_as_it_found_it():
+    plain = spacy.load(SPACY_MODEL, exclude=["parser", "ner"])
+    build_sentences(pd.DataFrame({"gmap_id": ["a"], "time": [1], "text": ["One. Two."]}), plain)
+    assert "senter" in plain.disabled
+
+
+def test_a_model_without_senter_gets_a_clear_error():
+    with pytest.raises(ValueError, match="senter"):
+        build_sentences(pd.DataFrame({"gmap_id": ["a"], "time": [1], "text": ["One."]}), spacy.blank("en"))
+
+
+def _table(texts):
+    return pd.DataFrame({"sentence_id": range(len(texts)), "gmap_id": "a", "text": texts, "lemmas": texts})
+
+
+def test_write_makes_the_folder(tmp_path):
+    path = tmp_path / "new" / "sentences.parquet"
+    write_sentences(_table(["x"]), path, stale=())
+    assert pd.read_parquet(path)["text"].tolist() == ["x"]
+
+
+def test_changed_sentences_delete_the_files_built_from_them(tmp_path):
+    path, built = tmp_path / "sentences.parquet", tmp_path / "bm25_index.pkl"
+    write_sentences(_table(["x", "y"]), path, stale=(built,))
+    built.write_text("old index")
+    assert write_sentences(_table(["x", "y"]), path, stale=(built,)) == []  # same sentences: keep it
+    assert built.exists()
+    assert write_sentences(_table(["x", "z"]), path, stale=(built,)) == [built]  # changed: delete it
+    assert not built.exists()
