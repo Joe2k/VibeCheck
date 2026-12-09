@@ -44,9 +44,10 @@ def _runs():
     return pd.DataFrame(rows, columns=RUN_COLUMNS)
 
 
-def test_sheet_pools_first_queries_top_k_deduped(index, test_set, cards):
-    sheet = labeling_sheet(index, _runs(), test_set, n_queries=2, k=2)
-    assert list(sheet.columns) == ["query_id", "gmap_id", "query", "gloss", "card_text"]
+def test_sheet_pools_top_k_deduped_with_an_empty_grade_column(index, test_set, cards):
+    sheet = labeling_sheet(index, _runs(), test_set.iloc[:2], n_queries=20, k=2)  # fewer rows than n_queries: all
+    assert list(sheet.columns) == ["query_id", "gmap_id", "query", "gloss", "card_text", "grade"]
+    assert sheet["grade"].isna().all()
     assert sorted(zip(sheet["query_id"], sheet["gmap_id"], strict=True)) == [
         ("q001", "a"),
         ("q001", "b"),
@@ -56,13 +57,16 @@ def test_sheet_pools_first_queries_top_k_deduped(index, test_set, cards):
     assert set(sheet["query"]) == {"boujee dinner spot", "cozy cafe"}
 
 
-def test_sheet_takes_first_queries_by_query_id(index, test_set, cards):
-    sheet = labeling_sheet(index, _runs(), test_set.iloc[::-1], n_queries=2, k=2)
-    assert set(sheet["query_id"]) == {"q001", "q002"}
+def test_sheet_samples_n_queries_at_random_reproducibly(index, test_set, cards):
+    runs = pd.DataFrame([(q, "S1", 1, "a", 1.0) for q in test_set["query_id"]], columns=RUN_COLUMNS)
+    picked = set(labeling_sheet(index, runs, test_set, n_queries=2, k=1)["query_id"])
+    again = set(labeling_sheet(index, runs, test_set.iloc[::-1], n_queries=2, k=1)["query_id"])
+    assert len(picked) == 2 and picked == again
+    assert picked != {"q001", "q002"}  # not just the lowest ids
 
 
 def test_sheet_card_gets_the_gloss_and_shows_what_the_grader_sees(index, test_set, cards):
-    sheet = labeling_sheet(index, _runs(), test_set, n_queries=1, k=2)
+    sheet = labeling_sheet(index, _runs(), test_set.iloc[:1], n_queries=1, k=2)
     assert {gloss for _, gloss in cards} == {"an upscale, fancy restaurant for dinner"}
     texts = dict(zip(sheet["gmap_id"], sheet["card_text"], strict=True))
     assert texts["a"] == "Name a (Steak house, $$$$)\n- loud a\n- tasty a"
