@@ -1,0 +1,20 @@
+# Send the builder only what the image needs (the repo has GBs of raw data and caches).
+*
+!pyproject.toml
+!uv.lock
+!src/
+!web/
+!data/processed/sentences.parquet
+!data/processed/sf_places.parquet
+!data/processed/sf_reviews.parquet
+!data/processed/embeddings.npy
+!data/processed/sentence_sentiment.parquet
+!data/processed/bm25_index.pkl
+!data/processed/slang_senses.parquet
+!data/processed/common_words.txt
+!data/processed/vibe_tags.parquet
+!data/processed/web_cache/
+!data/eval/test_set.parquet
+!data/eval/runs.parquet
+!data/eval/grades.parquet
+**/__pycache__

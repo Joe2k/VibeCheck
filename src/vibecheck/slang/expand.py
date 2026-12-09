@@ -91,10 +91,10 @@ def plain_words(sense: str) -> list[str]:
 
 def expand(lexicon: SlangLexicon, encoder: Encoder, query: str, common: frozenset[str] = frozenset()) -> Expansion:
     """Append the plain words of each slang term's chosen sense to the query."""
-    hits, added = [], []
-    for term in spot_slang(lexicon, query, common):
-        sense, source = choose_sense(encoder, query, lexicon[term])
-        hits.append(SlangHit(term, sense, source))
-        added += plain_words(sense)
-    expanded = " ".join([query, *added]) if added else query
-    return Expansion(query, expanded, tuple(hits), detect_place_type(query))
+    hits = tuple(SlangHit(t, *choose_sense(encoder, query, lexicon[t])) for t in spot_slang(lexicon, query, common))
+    return Expansion(query, expanded_text(query, hits), hits, detect_place_type(query))
+
+
+def expanded_text(query: str, hits: tuple[SlangHit, ...]) -> str:
+    """The query plus the plain words of each hit's sense."""
+    return " ".join([query, *(w for h in hits for w in plain_words(h.meaning))])

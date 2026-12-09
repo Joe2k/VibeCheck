@@ -174,3 +174,12 @@ GRADER_PROMPT = (
     "Reply with one line per place, in order: <number>: <grade>"
 )
 GRADER_RETRY = "Answer with digits only."
+
+# --- Web app ---
+
+WEB_DIR = ROOT / "web"
+WEB_CACHE_DIR = PROCESSED_DIR / "web_cache"  # Explore map, built once (t-SNE takes ~10 s), shipped in the image
+WEB_MAX_K = 20  # most places one search can ask for
+WEB_SEARCH_SLOTS = 3  # searches run at once; each semantic scan holds ~300 MB, so this caps memory on a 4 GB box
+TSNE_PERPLEXITY = 30
+TSNE_MIN_PLACES = 100  # t-SNE needs many more points than its perplexity; tiny worlds get PCA only

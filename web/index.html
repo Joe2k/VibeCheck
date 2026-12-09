@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VibeCheck · search SF the way you talk</title>
+  <meta name="description" content="Slang-aware search for San Francisco cafes, restaurants and bars, built on Google reviews.">
+  <meta property="og:title" content="VibeCheck · search SF the way you talk">
+  <meta property="og:description" content="Type &quot;boujee brunch&quot; or &quot;dumplings that go crazy&quot; and get real SF spots, with the reviews that prove it.">
+  <meta name="theme-color" content="#fff6e9">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' rx='16' fill='%23ff3d8b' stroke='%231d1631' stroke-width='5'/><circle cx='29' cy='29' r='11' fill='none' stroke='%23fff' stroke-width='6'/><path d='M37 37l10 10' stroke='%23fff' stroke-width='6' stroke-linecap='round'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="logo" href="#search" aria-label="VibeCheck home">
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      </span>
+      VibeCheck
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#search" data-tab="search">Search</a>
+      <a href="#explore" data-tab="explore">Explore the data</a>
+      <a href="#how" data-tab="how">How it works</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- SEARCH -->
+    <section id="page-search" class="page" aria-labelledby="search-title">
+      <div class="hero">
+        <h1 id="search-title" class="hero-title">Search SF <span class="hl-pink">the way you talk</span></h1>
+        <p class="hero-sub">Cafes, restaurants and bars, ranked by what 212k Google reviews actually say. Slang welcome.</p>
+        <form id="search-form" class="searchbar" role="search">
+          <label for="q" class="sr-only">Describe the vibe you want</label>
+          <svg class="searchbar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+          <input id="q" name="q" type="search" autocomplete="off" placeholder="boujee brunch that slaps" maxlength="120">
+          <button type="submit" class="btn btn-pink">Check the vibe</button>
+        </form>
+        <div class="examples" aria-label="Example searches">
+          <span class="examples-label">Try one:</span>
+          <div id="examples" class="chips"></div>
+        </div>
+      </div>
+
+      <div id="search-controls" class="controls" hidden>
+        <div class="seg" role="radiogroup" aria-label="Which search engine">
+          <span class="seg-label">Engine</span>
+          <div id="systems" class="chips"></div>
+        </div>
+        <label class="switch">
+          <input id="compare" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Compare with keyword search</span>
+        </label>
+      </div>
+
+      <div id="search-status" class="status" role="status" aria-live="polite"></div>
+      <div id="slang-strip" class="slang-strip" hidden></div>
+
+      <div id="results-wrap" class="results-wrap" hidden>
+        <div class="results-cols">
+          <div class="col">
+            <h2 class="col-title" id="col-main-title">Top places</h2>
+            <ol id="results" class="results"></ol>
+          </div>
+          <div class="col" id="col-compare" hidden>
+            <h2 class="col-title col-title-muted">Plain keyword search</h2>
+            <ol id="results-compare" class="results results-muted"></ol>
+          </div>
+        </div>
+        <aside class="map-col" aria-label="Map of the results">
+          <div id="results-map" class="map sticker"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- EXPLORE -->
+    <section id="page-explore" class="page" aria-labelledby="explore-title" hidden>
+      <div class="page-head">
+        <h1 id="explore-title" class="h1">What's inside VibeCheck</h1>
+        <p class="lede">Everything the search uses, laid out so you can poke at it.</p>
+      </div>
+      <div id="stats" class="stats"></div>
+
+      <article class="panel sticker" aria-labelledby="vibe-map-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="vibe-map-title" class="h2">The vibe map</h2>
+            <p class="muted">Each dot is a place. We average the embeddings of its review sentences, then squash 768 numbers down to 2 (t-SNE). Places whose reviews sound alike land close together.</p>
+          </div>
+          <span class="tag-sticker tag-violet">transformer embeddings</span>
+        </div>
+        <div class="panel-tools">
+          <div id="vibe-groups" class="chips" aria-label="Show place types"></div>
+          <label class="field">
+            <span class="sr-only">Find a place on the vibe map (Enter opens it)</span>
+            <input id="vibe-find" type="search" placeholder="Find a place…" autocomplete="off">
+          </label>
+        </div>
+        <div class="vibe-stage">
+          <canvas id="vibe-canvas" aria-label="Scatter plot of places by review meaning" role="img"></canvas>
+          <div id="vibe-tip" class="tip" hidden></div>
+        </div>
+      </article>
+
+      <div class="grid-2">
+        <article class="panel sticker" aria-labelledby="sf-map-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="sf-map-title" class="h2">Every place on the map</h2>
+              <p class="muted">5,679 San Francisco spots from the Google Local reviews dataset.</p>
+            </div>
+          </div>
+          <div class="chips" id="sf-color" role="radiogroup" aria-label="Color the dots by"></div>
+          <div id="sf-map" class="map map-tall"></div>
+        </article>
+
+        <article class="panel sticker" aria-labelledby="mood-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="mood-title" class="h2">How reviews feel</h2>
+              <p class="muted">A RoBERTa model trained on tweets labels every review sentence positive, neutral or negative.</p>
+            </div>
+            <span class="tag-sticker tag-yellow">sentiment classification</span>
+          </div>
+          <div id="mood-bars" class="mood-bars"></div>
+          <div class="toplists">
+            <div>
+              <h3 class="h3">Most loved</h3>
+              <ol id="loved" class="mini-list"></ol>
+            </div>
+            <div>
+              <h3 class="h3">Most roasted</h3>
+              <ol id="roasted" class="mini-list"></ol>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="panel sticker" aria-labelledby="dict-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="dict-title" class="h2">Slang dictionary</h2>
+              <p class="muted" id="dict-sub">Urban Dictionary + Wiktionary. This is how VibeCheck learns what "boujee" means.</p>
+            </div>
+            <span class="tag-sticker tag-pink">slang dictionaries</span>
+          </div>
+          <form id="dict-form" class="inline-form">
+            <label for="dict-q" class="sr-only">Look up a slang word</label>
+            <input id="dict-q" type="search" placeholder="Look up a word, e.g. bussin" autocomplete="off">
+            <button class="btn btn-ink" type="submit">Look up</button>
+          </form>
+          <div id="dict-chips" class="chips"></div>
+          <ul id="dict-out" class="senses" aria-live="polite"></ul>
+        </article>
+
+        <article class="panel sticker" aria-labelledby="meter-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="meter-title" class="h2">Meaning meter</h2>
+              <p class="muted">How close are two phrases in meaning? Cosine similarity of their sentence embeddings (1 = same meaning).</p>
+            </div>
+            <span class="tag-sticker tag-teal">cosine similarity</span>
+          </div>
+          <form id="meter-form" class="meter-form">
+            <label class="sr-only" for="meter-a">First phrase</label>
+            <input id="meter-a" value="lit bar" autocomplete="off">
+            <span class="vs" aria-hidden="true">vs</span>
+            <label class="sr-only" for="meter-b">Second phrase</label>
+            <input id="meter-b" value="lively bar" autocomplete="off">
+            <button class="btn btn-ink" type="submit">Compare</button>
+          </form>
+          <div id="meter-chips" class="chips"></div>
+          <div class="meter" aria-live="polite">
+            <div class="meter-track"><div id="meter-fill" class="meter-fill"></div></div>
+            <div id="meter-out" class="meter-out">–</div>
+          </div>
+        </article>
+      </div>
+
+      <article class="panel sticker" aria-labelledby="scores-title" id="scores-panel" hidden>
+        <div class="panel-head">
+          <div>
+            <h2 id="scores-title" class="h2">Which engine wins?</h2>
+            <p class="muted" id="scores-sub"></p>
+          </div>
+        </div>
+        <div id="scores" class="scores"></div>
+      </article>
+    </section>
+
+    <!-- HOW -->
+    <section id="page-how" class="page" aria-labelledby="how-title" hidden>
+      <div class="page-head">
+        <h1 id="how-title" class="h1">How a search works</h1>
+        <p class="lede">Four steps, about a second.</p>
+      </div>
+      <ol class="steps">
+        <li class="step sticker"><span class="step-n bg-yellow">1</span><h2 class="h3">Translate</h2><p>Spot slang in your search and add plain words from the slang dictionaries. "boujee" becomes "fancy, upscale".</p></li>
+        <li class="step sticker"><span class="step-n bg-pink">2</span><h2 class="h3">Search</h2><p>BM25 keyword search over lemmatized review sentences, and embedding search over 580k sentence vectors.</p></li>
+        <li class="step sticker"><span class="step-n bg-teal">3</span><h2 class="h3">Merge</h2><p>Reciprocal rank fusion blends the two lists. Each place scores by its best few sentences.</p></li>
+        <li class="step sticker"><span class="step-n bg-violet">4</span><h2 class="h3">Answer</h2><p>The top places, with the review sentences that earned their spot, so you can check the vibe yourself.</p></li>
+      </ol>
+      <div class="engines sticker">
+        <h2 class="h2">The engines you can switch between</h2>
+        <dl id="engine-list" class="engine-list"></dl>
+        <p class="muted">There's also S5, where an LLM rewrites your search first. It's the bar we compare against, but it costs money per search, so it's not live here.</p>
+      </div>
+      <p class="credits muted">CS 667 final project · Jonathan, Saloni and Prerana · Data: Google Local reviews (UCSD), Urban Dictionary, Wiktionary · Map tiles: Esri, © OpenStreetMap contributors</p>
+    </section>
+  </main>
+
+  <dialog id="place-sheet" class="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-card sticker">
+      <button class="sheet-close" type="button" aria-label="Close" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <h2 id="sheet-title">Loading…</h2>
+      <div id="sheet-body"></div>
+    </div>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>
