@@ -246,7 +246,6 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 80px
 .field input:focus, .inline-form input:focus, .meter-form input:focus { box-shadow: 3px 3px 0 var(--violet); }
 .vibe-stage { position: relative; height: min(70vh, 620px); border: var(--border); border-radius: var(--radius-sm); background: #fffdf9; overflow: hidden; }
 #vibe-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
-.vibe-attr { position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: #5b5370; background: rgba(255,253,249,.8); padding: 1px 6px; border-radius: 6px; pointer-events: none; }
 .tip { position: absolute; pointer-events: none; max-width: 260px; padding: 10px 12px; background: var(--white); border: var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); font-size: 14px; z-index: 5; }
 .tip b { font: 600 16px var(--head); display: block; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
