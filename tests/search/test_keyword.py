@@ -104,3 +104,14 @@ def test_a_crash_while_saving_leaves_no_file(index, tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         save_bm25(index.bm25, tmp_path / "bm25.pkl")
     assert not (tmp_path / "bm25.pkl").exists()
+
+
+def test_an_index_built_from_other_sentences_is_refused(index):
+    stale = dataclasses.replace(index, sentences=index.sentences.iloc[:-1])
+    with pytest.raises(ValueError, match="rebuild"):
+        keyword_search(stale, "cozy")
+
+
+def test_a_non_boolean_mask_is_refused(index):
+    with pytest.raises(ValueError, match="bool"):
+        keyword_search(index, "cozy", mask=np.ones(len(index.sentences), dtype=int))

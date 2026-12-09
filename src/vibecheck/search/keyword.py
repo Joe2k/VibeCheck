@@ -71,6 +71,13 @@ def keyword_search(
     bm25 = index.bm25
     if bm25 is None:
         raise ValueError("this index has no BM25: run `uv run poe build_bm25`, which calls build_bm25()")
+    if len(bm25.lengths) != len(index.sentences):
+        raise ValueError(
+            f"the BM25 index has {len(bm25.lengths)} sentences but the sentence table has {len(index.sentences)}: "
+            "rebuild it with `uv run python -m vibecheck.search.keyword --build --force`"
+        )
+    if mask is not None and np.asarray(mask).dtype != bool:
+        raise ValueError(f"mask must be a bool array, got {np.asarray(mask).dtype}")
     if mask is not None and len(mask) != len(bm25.lengths):
         raise ValueError(f"mask has {len(mask)} entries, expected one per sentence ({len(bm25.lengths)})")
     if k <= 0:
